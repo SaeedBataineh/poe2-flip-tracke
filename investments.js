@@ -33,7 +33,7 @@ function build(){
     let peak=null,peakDay=null;
     for(let d=day+1;d<=Math.min(day+30,price.length);d++){const p=at(price,d);if(p&&(peak==null||p>peak)){peak=p;peakDay=d}}
     const prev7=at(price,day-7);
-    rows.push({name,cat,img:img||c.img,now:c.value,nowVol:c.vol,nowChg:c.chg==null?null:c.chg/100,
+    rows.push({name,cat,img:c.img||null,now:c.value,nowVol:c.vol,nowChg:c.chg==null?null:c.chg/100,
       then:base,vol:at(vol,day),g7:g(7),g14:g(14),g30:g(30),
       peak:peak?peak/base-1:null,peakDay,past:prev7?base/prev7-1:null});
   }
