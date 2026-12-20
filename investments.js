@@ -10,7 +10,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=x=>x==null||!isFinite(x)?'-':x>=1000?Math.round(x).toLocaleString():x>=100?x.toFixed(0):x>=10?x.toFixed(1):x>=1?x.toFixed(2):x>=0.01?x.toFixed(3):x.toPrecision(2);
 const pct=x=>x==null||!isFinite(x)?'-':(x>0?'+':'')+(x*100).toFixed(x>=10||x<=-10?0:1)+'%';
 const cls=x=>x==null?'m':x>0?'up':x<0?'down':'';
-const icon=(path,alt,c='s')=>path?`<img class="${c}" src="${esc(IMG+path)}" alt="${esc(alt)}" title="${esc(alt)}" loading="lazy">`:'';
+// Current prices give poe.ninja paths (stackablecurrency/x.webp); last league's history gives /gen/image/... paths served by web.poecdn.com.
+const src=p=>/^https?:/.test(p)?p:p.startsWith('/gen/')?'https://web.poecdn.com'+p:IMG+p;
+const icon=(path,alt,c='s')=>path?`<img class="${c}" src="${esc(src(path))}" alt="${esc(alt)}" title="${esc(alt)}" loading="lazy">`:'';
 const div=()=>icon(DIV,'Divine Orb');
 const median=a=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:null};
 
@@ -33,7 +35,7 @@ function build(){
     let peak=null,peakDay=null;
     for(let d=day+1;d<=Math.min(day+30,price.length);d++){const p=at(price,d);if(p&&(peak==null||p>peak)){peak=p;peakDay=d}}
     const prev7=at(price,day-7);
-    rows.push({name,cat,img:c.img||null,now:c.value,nowVol:c.vol,nowChg:c.chg==null?null:c.chg/100,
+    rows.push({name,cat,img:c.img||img||null,now:c.value,nowVol:c.vol,nowChg:c.chg==null?null:c.chg/100,
       then:base,vol:at(vol,day),g7:g(7),g14:g(14),g30:g(30),
       peak:peak?peak/base-1:null,peakDay,past:prev7?base/prev7-1:null});
   }
