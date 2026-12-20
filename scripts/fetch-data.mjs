@@ -55,5 +55,5 @@ for (const type of TYPES) {
 if (!rates || rows.length < 50) throw new Error(`Only ${rows.length} items fetched; keeping the old data.json`);
 
 const body = rows.map(r => JSON.stringify(r)).join(',\n');
-await writeFile(OUT, `{"t":${JSON.stringify(new Date().toISOString())},"league":${JSON.stringify(LEAGUE)},"r":${JSON.stringify({ exalted: rates.exalted, chaos: rates.chaos })},"i":[\n${body}\n]}\n`);
+await writeFile(OUT, `{"t":${JSON.stringify(new Date().toISOString())},${process.env.SRC_HASH ? `"h":${JSON.stringify(process.env.SRC_HASH)},` : ''}"league":${JSON.stringify(LEAGUE)},"r":${JSON.stringify({ exalted: rates.exalted, chaos: rates.chaos })},"i":[\n${body}\n]}\n`);
 console.log(`Wrote ${rows.length} items for ${LEAGUE}`);
