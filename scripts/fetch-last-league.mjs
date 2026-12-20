@@ -56,8 +56,10 @@ for (const type of TYPES) {
 
 // League day of a timestamp. Day 1 is the first day poe.ninja has any data for.
 const dayOf = ts => Date.parse(ts.slice(0, 10));
-const first = Math.min(...raw.flatMap(r => r.pairs.flatMap(p => (p.history || []).map(h => dayOf(h.timestamp)))));
-const last = Math.max(...raw.flatMap(r => r.pairs.flatMap(p => (p.history || []).map(h => dayOf(h.timestamp)))));
+let first = Infinity, last = -Infinity;
+for (const r of raw) for (const p of r.pairs) for (const h of p.history || []) {
+  const t = dayOf(h.timestamp); if (t < first) first = t; if (t > last) last = t;
+}
 const days = Math.round((last - first) / DAY) + 1;
 const idx = ts => Math.round((dayOf(ts) - first) / DAY);
 
@@ -87,7 +89,7 @@ for (const r of raw) {
     }
   }
   for (let d = 0; d < days; d++) if (sum[d].v > 0) price[d] = r4(sum[d].pv / sum[d].v);
-  const peak = Math.max(0, ...vol.map(v => v || 0));
+  const peak = vol.reduce((m, v) => Math.max(m, v || 0), 0);
   if (peak < MIN_PEAK_VOLUME || price.filter(Boolean).length < 7) continue;
   rows.push([r.name, r.cat, r.img, price, vol.map(v => (v == null ? null : r4(v)))]);
 }
