@@ -8,12 +8,10 @@ jobs:
       - run: |
           A='poe2-flip-tracker (one-off API check)'
           B=https://poe.ninja/poe2/api/economy
-          g(){ echo "=== $1"; curl -s -A "$A" "$B$1" | head -c ${2:-3000}; echo; sleep 1; }
-          g /leagues 4000
-          curl -s -A "$A" "$B/leagues" | jq -r '.[]|.id' > /tmp/l
-          g "/exchange/current/details?league=Conquerors%20of%20Wraeclast&type=Currency&id=divine" 400
-          curl -s -A "$A" "$B/exchange/current/details?league=Conquerors%20of%20Wraeclast&type=Currency&id=exalted" | jq -c '{keys:keys, pairs:[.pairs[]|{id,n:(.history|length),first:.history[-1],last:.history[0]}]}' | head -c 2000; echo
-          while read -r L; do Q=$(jq -rn --arg s "$L" '$s|@uri'); g "/exchange/current/overview?league=$Q&type=Currency" 300; done < /tmp/l
-          for p in "/exchange/history/overview?league=Rise%20of%20the%20Abyssal&type=Currency" "/exchange/old/overview?league=Rise%20of%20the%20Abyssal&type=Currency" "/leagues?includeOld=true" "/../leagues"; do g "$p" 600; done
-          echo "=== index state"; curl -s -A "$A" https://poe.ninja/poe2/api/data/index-state | head -c 3000; echo
-          echo "=== economy page"; curl -s -A "$A" https://poe.ninja/poe2/economy | grep -o '"[a-zA-Z]*[Ll]eague[a-zA-Z]*":[^,]*' | sort -u | head -40
+          echo "=== index state"; curl -s -A "$A" https://poe.ninja/poe2/api/data/index-state | jq -c 'del(.economyLeagues)' | head -c 4000; echo
+          OLD=$(curl -s -A "$A" https://poe.ninja/poe2/api/data/index-state | jq -r '[.oldEconomyLeagues[]?.name][0] // "Rise of the Abyssal"')
+          echo "OLD=$OLD"; Q=$(jq -rn --arg s "$OLD" '$s|@uri'); sleep 1
+          echo "=== history overview shape"; curl -s -A "$A" "$B/exchange/history/overview?league=$Q&type=Currency" | jq -c '{keys:keys,core:(.core|del(.items)),line0:.lines[0],line1:.lines[1],n:(.lines|length),item0:.items[0]}' | head -c 3000; echo; sleep 1
+          for u in "exchange/history/details?league=$Q&type=Currency&id=chaos-orb" "exchange/history/details?league=$Q&type=Currency&id=orb-of-alchemy" "exchange/history/details?league=$Q&type=Currency&id=chaos"; do
+            echo "=== $u"; curl -s -A "$A" "$B/$u" | jq -c '{keys:keys,item:.item,pairs:[.pairs[]?|{id,rate,n:(.history|length),h0:.history[0],h1:.history[1],hlast:.history[-1]}]}' | head -c 2500; echo; sleep 1; done
+          echo "=== current details shape"; curl -s -A "$A" "$B/exchange/current/details?league=Conquerors%20of%20Wraeclast&type=Currency&id=chaos-orb" | jq -c '{keys:keys,pairs:[.pairs[]?|{id,n:(.history|length),h0:.history[0],hlast:.history[-1]}]}' | head -c 1500; echo

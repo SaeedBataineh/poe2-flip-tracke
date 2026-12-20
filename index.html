@@ -346,11 +346,11 @@ fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(d=>{D=d;build();fil
     plan();drawFlips();drawMkt()})
   .catch(()=>{$('updated').textContent='Could not load price data.'});
 
-// Live refresh clock. The GitHub Action pulls new prices at :17 past every hour and the site
+// Live refresh clock. The GitHub Action pulls new prices at :17 and :47 past every hour and the site
 // redeploys a few minutes later, so new data is due about :22. From then on the page checks
 // data.json every minute and swaps the new prices in by itself, without a reload.
 const LAG=5*60e3;
-function due(){const t=new Date(D.t),d=new Date(t);d.setMinutes(17,0,0);if(d<=t)d.setHours(d.getHours()+1);return +d+LAG}
+function due(){const t=new Date(D.t),d=new Date(t);d.setMinutes(17,0,0);while(d<=t)d.setMinutes(d.getMinutes()+30);return +d+LAG}
 const dur=ms=>{const s=Math.max(0,Math.round(ms/1e3)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;
   return h?`${h}h ${m}m`:m?`${m}m ${String(r).padStart(2,'0')}s`:`${r}s`};
 let checking=false,flash=0;

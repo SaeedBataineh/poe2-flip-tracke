@@ -2,7 +2,7 @@ name: Refresh prices
 
 on:
   schedule:
-    - cron: '17 * * * *'   # hourly; poe.ninja refreshes PoE2 prices about once an hour
+    - cron: '17,47 * * * *'   # poe.ninja refreshes about hourly; two slots because GitHub sometimes skips or delays a scheduled run
   workflow_dispatch:
 
 permissions:
