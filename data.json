@@ -1,4 +1,4 @@
-{"t":"2026-12-20T20:40:26.664Z","league":"Conquerors of Wraeclast","r":{"exalted":334.1,"chaos":25.33},"i":[
+{"t":"2026-12-20T21:02:15.619Z","league":"Conquerors of Wraeclast","r":{"exalted":334.1,"chaos":25.33},"i":[
 ["Orb of Alchemy","Currency",0.003481,383.5,-58,[["d",0.004564,387.2,0.005538],["e",1.53,180.1,1.59],["c",0.0882,383.5,0.0868]],"stackablecurrency/currencyupgradetorare.webp"],
 ["Exalted Orb","Currency",0.002993,16510,-66,[["d",0.002993,16510,0.00337],["c",0.07008,5149,0.06563]],"stackablecurrency/currencyaddmodtorare.webp"],
 ["Ancient Infuser","Vaal",0.07189,48.7,82,[["d",0.1534,8,0.1001],["e",21.78,15.14,17.5],["c",1.82,48.7,1.4]],"stackablecurrency/incursionancientinfusion.webp"],
@@ -42,7 +42,7 @@
 ["Vaal Catalysing Infuser","Vaal",1.52,899.8,377,[["d",1.72,970,1.52],["e",483.4,21.46,339.2],["c",38.57,899.8,28.3]],"stackablecurrency/vaalcatalyst.webp"],
 ["Vaal Orb","Currency",0.01555,1694,328,[["d",0.01687,1545,0.01715],["e",5.82,434.4,4.92],["c",0.3939,1694,0.3325]],"stackablecurrency/currencyvaal.webp"],
 ["Blacksmith's Whetstone","Currency",0.00474,263.7,-37,[["d",0.007788,155.8,0.009031],["e",1.57,178.4,1.75],["c",0.1201,263.7,0.1326]],"stackablecurrency/currencyweaponquality.webp"],
-["Scroll of Wisdom","Currency",4.514e-05,6.5,-37,[["d",9.066e-05,3,0.0001183],["e",0.01065,4.19,0.01249],["c",0.001144,6.5,0.001313]],"stackablecurrency/currencyidentification.webp"],
+["Scroll of Wisdom","Currency",0.00004514,6.5,-37,[["d",0.00009066,3,0.0001183],["e",0.01065,4.19,0.01249],["c",0.001144,6.5,0.001313]],"stackablecurrency/currencyidentification.webp"],
 ["An Audience with the King","Fragments",0.8578,2412,-8,[["d",0.9112,710.2,1.03],["e",238.2,190.1,271.2],["c",21.73,2412,22.18]],"mapfragment/voodookingeffigy.webp"],
 ["Azmeri Reliquary Key","Fragments",159.3,292,738,[["d",159.3,292,141.4]],"vaultkey/twilightorderreliquarykeyazmeri.webp"],
 ["Breachlord Sac","Fragments",5.08,3979,20,[["d",5.08,3979,5.24],["e",1076,3.22,772.1],["c",122.2,2139,103.2]],"mapfragment/breachlordsac.webp"],
@@ -346,7 +346,7 @@
 ["Sovereign Alloy","Verisium",0.1405,88.58,-22,[["d",0.2232,16.67,0.1901],["e",38.53,40.47,35.53],["c",3.56,88.58,3.11]],"stackablecurrency/alloy1.webp"],
 ["The Runefather's Alloy","Verisium",0.1262,13.1,-6,[["d",0.3143,1.83,0.3912],["e",41.51,5.53,35.66],["c",3.2,13.1,3.35]],"stackablecurrency/alloy3.webp"],
 ["Transcendent Alloy","Verisium",0.1263,54.99,-34,[["d",0.257,10.67,0.2943],["e",31.32,18.8,32.51],["c",3.2,54.99,3.43]],"stackablecurrency/alloy5.webp"],
-["Verisium","Verisium",8.619e-05,407,-20,[["d",0.0001077,343.2,0.0001084],["e",0.03178,141.2,0.02996],["c",0.002183,407,0.001918]],"stackablecurrency/refinedverisium.webp"],
+["Verisium","Verisium",0.00008619,407,-20,[["d",0.0001077,343.2,0.0001084],["e",0.03178,141.2,0.02996],["c",0.002183,407,0.001918]],"stackablecurrency/refinedverisium.webp"],
 ["Exceptional Verisium","Verisium",0.003288,25.85,-82,[["d",0.009044,8.17,0.01663],["e",1.52,21.56,1.1],["c",0.0833,25.85,0.07949]],"stackablecurrency/perfectverisium.webp"],
 ["Olroth's Crest of the Sun","Verisium",0.03499,9.62,133,[["d",0.25,1.33,0.0973],["e",11.69,9.62,12.25],["c",2.13,14.49,1.41]],"stackablecurrency/olrothcrest.webp"],
 ["Bloodvial of Eldra","Forgemarks",0.2828,764.6,57,[["d",0.3511,134.2,0.4377],["e",88.31,124.3,97.6],["c",7.17,764.6,7.16]],"stackablecurrency/ezomytebossbloodvial.webp"],
