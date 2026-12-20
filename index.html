@@ -73,6 +73,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px}
     <div>
       <h1>Conquerors of Wraeclast Flips</h1>
       <div class="sub" id="updated">Loading prices…</div>
+      <div class="sub" id="clock"></div>
     </div>
     <div class="stats" id="stats"></div>
   </section>
@@ -210,7 +211,8 @@ function build(){
 
 function header(){
   const t=new Date(D.t);
-  $('updated').textContent=`Last updated ${t.toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}`;
+  $('updated').textContent=`Prices from ${t.toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}`;
+  tick();
   const top=[...flips].filter(f=>f.liq>=50&&f.edge<=0.6&&f.held).sort((a,c)=>c.edge-a.edge)[0];
   const stat=(label,val)=>`<div class="stat"><span class="l">${esc(label)}</span><b>${val}</b></div>`;
   $('stats').innerHTML=[
@@ -343,6 +345,34 @@ fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(d=>{D=d;build();fil
     try{const w=JSON.parse(localStorage.getItem('poe2-wallet')||'{}');if(w.divine)$('wd').value=w.divine;if(w.exalted)$('we').value=w.exalted;if(w.chaos)$('wc').value=w.chaos;if(w.share)$('share').value=w.share}catch(e){}
     plan();drawFlips();drawMkt()})
   .catch(()=>{$('updated').textContent='Could not load price data.'});
+
+// Live refresh clock. The GitHub Action pulls new prices at :17 past every hour and the site
+// redeploys a few minutes later, so new data is due about :22. From then on the page checks
+// data.json every minute and swaps the new prices in by itself, without a reload.
+const LAG=5*60e3;
+function due(){const t=new Date(D.t),d=new Date(t);d.setMinutes(17,0,0);if(d<=t)d.setHours(d.getHours()+1);return +d+LAG}
+const dur=ms=>{const s=Math.max(0,Math.round(ms/1e3)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;
+  return h?`${h}h ${m}m`:m?`${m}m ${String(r).padStart(2,'0')}s`:`${r}s`};
+let checking=false,flash=0;
+function tick(){
+  if(!D)return;
+  const now=Date.now(),next=due();
+  let s=`Updated ${dur(now-new Date(D.t))} ago · `;
+  if(now<flash)s=`New prices loaded · `+s;
+  s+=now<next?`next update in ${dur(next-now)}`:now<next+30*60e3?`next update is due, checking for it every minute`:`the hourly update is late, still checking every minute`;
+  $('clock').textContent=s;
+}
+async function check(){
+  if(!D||checking||Date.now()<due())return;
+  checking=true;
+  try{const d=await (await fetch('data.json',{cache:'no-store'})).json();
+    if(d.t&&d.t!==D.t){D=d;build();header();plan();drawFlips();drawMkt();flash=Date.now()+60e3}
+  }catch(e){}
+  checking=false;tick();
+}
+setInterval(tick,1000);
+setInterval(check,60e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 }
 </script>
 </body>
