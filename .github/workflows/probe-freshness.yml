@@ -1,0 +1,17 @@
+name: Probe data freshness
+# One-off check of how often poe.ninja's PoE2 exchange data changes. Run by hand.
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Poll poe.ninja every minute for 30 minutes
+        run: |
+          L="Conquerors%20of%20Wraeclast"
+          U="https://poe.ninja/poe2/api/economy/exchange/current/overview?league=$L&type=Currency"
+          for i in $(seq 1 31); do
+            H=$(curl -s -D /tmp/h -A 'poe2-flip-tracker (freshness check)' "$U" | sha1sum | cut -c1-10)
+            echo "$(date -u +%H:%M:%S) body=$H $(grep -i -E '^(cache-control|age|last-modified|etag|expires|cf-cache-status):' /tmp/h | tr -d '\r' | tr '\n' ' ')"
+            sleep 60
+          done
