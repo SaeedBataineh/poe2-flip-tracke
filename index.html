@@ -56,6 +56,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px}
 .tot b{color:var(--ink);font-weight:600}
 #ptab td{white-space:normal}
 #ptab td.n{white-space:nowrap}
+.steps{margin:0;padding-left:18px;display:grid;gap:6px}
 .pf{display:flex;flex-wrap:wrap;gap:8px;align-items:end;padding:0 18px 10px}
 @media(max-width:700px){nav .crumb{display:none}td,th{padding:7px 10px}.stat{min-width:0;flex:1}}
 </style>
@@ -93,9 +94,9 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px}
       <label>Sort by<select id="psort"><option value="eff">Best profit for the gold</option><option value="profit">Profit</option><option value="pct">Profit %</option><option value="gold">Lowest gold cost</option></select></label>
     </div>
     <div class="scroll"><table id="ptab"><thead><tr>
-      <th>Item</th><th>Step 1: Buy</th><th>Step 2: Sell</th><th class="n" data-p="gold">Gold cost</th><th class="n" data-p="profit">Profit</th><th class="n" data-p="eff">Profit per 100k gold</th><th class="n" data-p="pct">Profit %</th>
+      <th>Item</th><th>Steps</th><th class="n" data-p="gold">Gold cost</th><th class="n" data-p="profit">Profit</th><th class="n" data-p="eff">Profit per 100k gold</th><th class="n" data-p="pct">Profit %</th>
     </tr></thead><tbody></tbody></table></div>
-    <p class="note">Gold: the exchange charges gold for each item you receive, using the PoE2 wiki's per-item costs (Divine 800, Chaos 160, Exalted 120 and others). "?" means the wiki has no gold cost for that item yet, so that part of the fee is not counted, and those rows sort after fully known ones when you sort by best profit for the gold. Each row is a separate plan that uses up to your whole budget, so pick one or split your currency across a few. If you hold the wrong currency for a flip, it assumes you swap it at the current Divine/Exalted/Chaos rate first. Order sizes are capped at the share of daily volume you pick, so your orders can realistically fill. Profit is valued at the rate item trades put on a Divine.</p>
+    <p class="note">Gold: the exchange charges gold for each item you receive, using the PoE2 wiki's per-item costs (Divine 800, Chaos 160, Exalted 120 and others). "?" means the wiki has no gold cost for that item yet, so that part of the fee is not counted, and those rows sort after fully known ones when you sort by best profit for the gold. Each row is a separate plan that uses up to your whole budget, so pick one or split your currency across a few. Swaps between Divine, Exalted and Chaos are real steps with their own ratio and gold, and profit is what you end up with in Divine compared with what you started with, at the current exchange rates. Order sizes are capped at the share of daily volume you pick, so your orders can realistically fill.</p>
   </section>
 
   <section class="panel" id="flips">
@@ -250,45 +251,70 @@ function drawMkt(){
   document.querySelectorAll('#mtab th').forEach(th=>{th.querySelector('.m')?.remove();if(th.dataset.k===sortK)th.insertAdjacentHTML('beforeend',` <span class="m">${sortDir<0?'desc':'asc'}</span>`)});
 }
 
-// Budget planner: for each flip, how many whole orders fit in the wallet and in a fair share of daily volume.
+// Budget planner: simulates the whole loop with your real wallet.
+// Step 0 swaps your currency into what the buy needs, Step 1 buys, Step 2 sells, Step 3 swaps the proceeds back to Divine.
+// Every step uses whole-number exchange ratios at the real pair rates and pays gold for what you receive.
+const swapLot=(from,to)=>lot(to==='divine'?R[from]:1/R[to],'buy'); // pay x `from` for y `to`
+const val=W=>W.divine+W.exalted/R.exalted+W.chaos/R.chaos;          // wallet value in Divine at the pair rates
+
+function simulate(f,w,share){
+  const W={...w},steps=[],c=f.b.id,s=f.s.id,gi=GOLD[f.name];
+  let gold=0;
+  const itemDiv=f.b.buy.eff/R[c];
+  const maxOrders=Math.floor(Math.floor(share*f.liq/itemDiv)/f.b.buy.y);
+  if(maxOrders<1)return null;
+  const want=maxOrders*f.b.buy.x;
+  const swap=(from,to,need)=>{                        // swap `from` into `to` until `need` more `to` is covered
+    if(W[from]<=0||need<=0)return;
+    const L=swapLot(from,to),n=Math.min(Math.floor(W[from]/L.x),Math.ceil(need/L.y));
+    if(n<1)return;
+    W[from]-=n*L.x;W[to]+=n*L.y;const g=n*L.y*GOLD[CUR[to].n];gold+=g;
+    steps.push({t:`Swap: pay <b>${num(n*L.x)}</b> ${cur(from)} for <b>${num(n*L.y)}</b> ${cur(to)}`,r:`${L.x} ${cur(from)} : ${L.y} ${cur(to)}`,g});
+  };
+  if(c==='divine'){swap('exalted','divine',want-W.divine);swap('chaos','divine',want-W.divine)}
+  else swap('divine',c,want-W[c]);
+  let orders=Math.min(Math.floor(W[c]/f.b.buy.x),maxOrders);
+  let sells=Math.floor(orders*f.b.buy.y/f.s.sell.y);
+  if(sells<1)return null;
+  orders=Math.ceil(sells*f.s.sell.y/f.b.buy.y);       // don't buy more than whole sell orders can move
+  const start=val(w);
+  const spend=orders*f.b.buy.x,bought=orders*f.b.buy.y,sold=sells*f.s.sell.y,get=sells*f.s.sell.x;
+  W[c]-=spend;W[s]+=get;
+  const gBuy=gi?bought*gi:0,gSell=get*GOLD[CUR[s].n];gold+=gBuy+gSell;
+  steps.push({t:`Buy: pay <b>${num(spend)}</b> ${cur(c)} for <b>${num(bought)}</b> ${icon(f.img,f.name)}`,r:`${f.b.buy.x} ${cur(c)} : ${f.b.buy.y} ${icon(f.img,f.name)}`,g:gBuy,unk:!gi});
+  steps.push({t:`Sell: <b>${num(sold)}</b> ${icon(f.img,f.name)} for <b>${num(get)}</b> ${cur(s)}`,r:`${f.s.sell.y} ${icon(f.img,f.name)} : ${f.s.sell.x} ${cur(s)}`,g:gSell,left:bought-sold});
+  if(s!=='divine'){                                    // swap the proceeds back to Divine
+    const L=swapLot(s,'divine'),n=Math.floor(get/L.x);
+    if(n>=1){W[s]-=n*L.x;W.divine+=n*L.y;const g=n*L.y*GOLD['Divine Orb'];gold+=g;
+      steps.push({t:`Swap back: pay <b>${num(n*L.x)}</b> ${cur(s)} for <b>${num(n*L.y)}</b> ${cur('divine')}`,r:`${L.x} ${cur(s)} : ${L.y} ${cur('divine')}`,g,keep:get-n*L.x,ks:s});}
+  }
+  const end=val(W)+(bought-sold)*itemDiv;              // leftover items valued at what you paid
+  const profit=end-start;
+  return {f,steps,gold,goldKnown:!!gi,profit,pct:profit/(spend/R[c]),endDiv:W.divine,eff:profit/Math.max(gold,1)*1e5};
+}
+
 function plan(){
   const w={divine:+$('wd').value||0,exalted:+$('we').value||0,chaos:+$('wc').value||0},share=+$('share').value;
   try{localStorage.setItem('poe2-wallet',JSON.stringify({...w,share}))}catch(e){}
-  const totDiv=w.divine+w.exalted/R.exalted+w.chaos/R.chaos;
-  $('ptot').innerHTML=totDiv>0?`Your currency is worth about <b>${fmt(totDiv)}</b> ${cur('divine')} (<b>${fmt(totDiv*R.exalted)}</b> ${cur('exalted')}).`:'Enter your currency above to see the best flips you can afford.';
+  const totDiv=val(w);
+  $('ptot').innerHTML=totDiv>0?`Your currency is worth about <b>${fmt(totDiv)}</b> ${cur('divine')} at the current exchange rates (1 ${cur('divine')} = ${fmt(R.exalted)} ${cur('exalted')} = ${fmt(R.chaos)} ${cur('chaos')}).`:'Enter your currency above to see the best flips you can afford.';
   if(!(totDiv>0)){$('ptab').tBodies[0].innerHTML='';return}
   const rows=[];
   for(const f of flips){
     if(f.edge>0.6||f.liq<10)continue;
-    const c=f.b.id,have=w[c]+(totDiv-w[c]/R[c])*R[c]; // own stock of that currency plus the rest swapped into it
-    const itemDiv=(f.b.buy.eff/M[c]);                 // value of one item in Divine
-    const maxItems=Math.floor(share*f.liq/itemDiv);   // stay under the chosen share of daily volume
-    let buyOrders=Math.min(Math.floor(have/f.b.buy.x),Math.floor(maxItems/f.b.buy.y));
-    // sell in whole orders; buy only what can be sold in whole sell orders
-    let sellOrders=Math.floor(buyOrders*f.b.buy.y/f.s.sell.y);
-    if(sellOrders<1)continue;
-    buyOrders=Math.ceil(sellOrders*f.s.sell.y/f.b.buy.y);
-    if(buyOrders*f.b.buy.x>have)buyOrders--,sellOrders=Math.floor(buyOrders*f.b.buy.y/f.s.sell.y);
-    if(sellOrders<1||buyOrders<1)continue;
-    const spend=buyOrders*f.b.buy.x,get=sellOrders*f.s.sell.x;
-    const profit=get/M[f.s.id]-spend/M[c];
-    if(profit<=0)continue;
-    const bought=buyOrders*f.b.buy.y,gi=GOLD[f.name];
-    rows.push({f,spend,get,profit,pct:profit/(spend/M[c]),bought,sold:sellOrders*f.s.sell.y,
-      gold:get*GOLD[CUR[f.s.id].n]+(gi?bought*gi:0),goldKnown:!!gi});
+    const r=simulate(f,w,share);
+    if(r&&r.profit>0)rows.push(r);
   }
   const maxG=$('pgold').value===''?Infinity:+$('pgold').value,minP=+$('pmin').value||0,hideUnk=$('punk').value,k=$('psort').value;
-  for(const r of rows)r.eff=r.profit/Math.max(r.gold,1)*1e5;
   const shown=rows.filter(r=>r.gold<=maxG&&r.profit>=minP&&(!hideUnk||r.goldKnown))
     .sort((a,b)=>k==='gold'?a.gold-b.gold:k==='eff'&&a.goldKnown!==b.goldKnown?b.goldKnown-a.goldKnown:b[k]-a[k]);
   $('ptab').tBodies[0].innerHTML=shown.slice(0,15).map(r=>{const f=r.f;return `<tr>
     <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}</span></div></td>
-    <td>Pay <b>${num(r.spend)}</b> ${cur(f.b.id)} for <b>${num(r.bought)}</b> ${icon(f.img,f.name)}<br><span class="sub">Ratio to enter: ${f.b.buy.x} ${cur(f.b.id)} : ${f.b.buy.y} ${icon(f.img,f.name)}</span></td>
-    <td>Sell <b>${num(r.sold)}</b> ${icon(f.img,f.name)} for <b>${num(r.get)}</b> ${cur(f.s.id)}<br><span class="sub">Ratio to enter: ${f.s.sell.y} ${icon(f.img,f.name)} : ${f.s.sell.x} ${cur(f.s.id)}${r.bought>r.sold?` · ${r.bought-r.sold} left over`:''}</span></td>
+    <td><ol class="steps">${r.steps.map(st=>`<li>${st.t}<br><span class="sub">Ratio to enter: ${st.r} · gold ${st.unk?'?':goldFmt(st.g)}${st.left>0?` · ${st.left} left over`:''}${st.keep>0?` · ${num(st.keep)} ${esc(CUR[st.ks].n)} kept`:''}</span></li>`).join('')}</ol></td>
     <td class="n">${goldFmt(r.gold)}${r.goldKnown?'':' + ?'}</td>
     <td class="n up">+${fmt(r.profit)} ${cur('divine')}</td>
     <td class="n">${r.goldKnown?'':'≤ '}${fmt(r.eff)} ${cur('divine')}</td>
-    <td class="n up">${pct(r.pct)}</td></tr>`}).join('')||'<tr><td colspan="7" class="m">No flips match. Try a larger budget, a larger share of daily volume, or looser filters.</td></tr>';
+    <td class="n up">${pct(r.pct)}</td></tr>`}).join('')||'<tr><td colspan="6" class="m">No flips match. Try a larger budget, a larger share of daily volume, or looser filters.</td></tr>';
 }
 
 function fillCats(){
