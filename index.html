@@ -84,7 +84,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px}
     </div>
     <div class="note tot" id="ptot"></div>
     <div class="scroll"><table id="ptab"><thead><tr>
-      <th>Item</th><th>Buy orders</th><th>Sell orders</th><th class="n">You spend</th><th class="n">You get back</th><th class="n">Profit</th><th class="n">Profit %</th>
+      <th>Item</th><th>Step 1: Buy</th><th>Step 2: Sell</th><th class="n">Profit</th><th class="n">Profit %</th>
     </tr></thead><tbody></tbody></table></div>
     <p class="note">Each row is a separate plan that uses up to your whole budget, so pick one or split your currency across a few. If you hold the wrong currency for a flip, it assumes you swap it at the current Divine/Exalted/Chaos rate first. Order sizes are capped at the share of daily volume you pick, so your orders can realistically fill. Profit is valued at the rate item trades put on a Divine.</p>
   </section>
@@ -132,6 +132,7 @@ const PAGE=50;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=x=>x==null||!isFinite(x)?'-':x>=1000?Math.round(x).toLocaleString():x>=100?x.toFixed(0):x>=10?x.toFixed(1):x>=1?x.toFixed(2):x>=0.01?x.toFixed(3):x.toPrecision(2);
+const num=x=>Math.round(x).toLocaleString();
 const pct=x=>(x>0?'+':'')+(x*100).toFixed(1)+'%';
 const icon=(path,alt,cls='s')=>path?`<img class="${cls}" src="${esc(IMG+path)}" alt="${esc(alt)}" title="${esc(alt)}" loading="lazy">`:'';
 const cur=id=>icon(CUR[id].i,CUR[id].n);
@@ -260,17 +261,15 @@ function plan(){
     const spend=buyOrders*f.b.buy.x,get=sellOrders*f.s.sell.x;
     const profit=get/M[f.s.id]-spend/M[c];
     if(profit<=0)continue;
-    rows.push({f,buyOrders,sellOrders,spend,get,profit,pct:profit/(spend/M[c])});
+    rows.push({f,spend,get,profit,pct:profit/(spend/M[c]),bought:buyOrders*f.b.buy.y,sold:sellOrders*f.s.sell.y});
   }
   rows.sort((a,b)=>b.profit-a.profit);
   $('ptab').tBodies[0].innerHTML=rows.slice(0,15).map(r=>{const f=r.f;return `<tr>
     <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}</span></div></td>
-    <td>${r.buyOrders} × ${rateCell(f.b.buy.x,cur(f.b.id),f.b.buy.y,icon(f.img,f.name))}</td>
-    <td>${r.sellOrders} × ${rateCell(f.s.sell.y,icon(f.img,f.name),f.s.sell.x,cur(f.s.id))}</td>
-    <td class="n">${fmt(r.spend)} ${cur(f.b.id)}</td>
-    <td class="n">${fmt(r.get)} ${cur(f.s.id)}</td>
+    <td>Pay <b>${num(r.spend)}</b> ${cur(f.b.id)} for <b>${num(r.bought)}</b> ${icon(f.img,f.name)}<br><span class="sub">Ratio to enter: ${f.b.buy.x} ${esc(CUR[f.b.id].n)} : ${f.b.buy.y} ${esc(f.name)}</span></td>
+    <td>Sell <b>${num(r.sold)}</b> ${icon(f.img,f.name)} for <b>${num(r.get)}</b> ${cur(f.s.id)}<br><span class="sub">Ratio to enter: ${f.s.sell.y} ${esc(f.name)} : ${f.s.sell.x} ${esc(CUR[f.s.id].n)}${r.bought>r.sold?` · ${r.bought-r.sold} left over`:''}</span></td>
     <td class="n up">+${fmt(r.profit)} ${cur('divine')}</td>
-    <td class="n up">${pct(r.pct)}</td></tr>`}).join('')||'<tr><td colspan="7" class="m">No flips fit this budget. Try a larger share of daily volume.</td></tr>';
+    <td class="n up">${pct(r.pct)}</td></tr>`}).join('')||'<tr><td colspan="5" class="m">No flips fit this budget. Try a larger share of daily volume.</td></tr>';
 }
 
 function fillCats(){
