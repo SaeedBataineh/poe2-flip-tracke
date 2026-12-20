@@ -1,0 +1,19 @@
+name: Explore poe.ninja API
+# One-off look at what past-league data poe.ninja offers. Run by hand.
+on: workflow_dispatch
+jobs:
+  explore:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          A='poe2-flip-tracker (one-off API check)'
+          B=https://poe.ninja/poe2/api/economy
+          g(){ echo "=== $1"; curl -s -A "$A" "$B$1" | head -c ${2:-3000}; echo; sleep 1; }
+          g /leagues 4000
+          curl -s -A "$A" "$B/leagues" | jq -r '.[]|.id' > /tmp/l
+          g "/exchange/current/details?league=Conquerors%20of%20Wraeclast&type=Currency&id=divine" 400
+          curl -s -A "$A" "$B/exchange/current/details?league=Conquerors%20of%20Wraeclast&type=Currency&id=exalted" | jq -c '{keys:keys, pairs:[.pairs[]|{id,n:(.history|length),first:.history[-1],last:.history[0]}]}' | head -c 2000; echo
+          while read -r L; do Q=$(jq -rn --arg s "$L" '$s|@uri'); g "/exchange/current/overview?league=$Q&type=Currency" 300; done < /tmp/l
+          for p in "/exchange/history/overview?league=Rise%20of%20the%20Abyssal&type=Currency" "/exchange/old/overview?league=Rise%20of%20the%20Abyssal&type=Currency" "/leagues?includeOld=true" "/../leagues"; do g "$p" 600; done
+          echo "=== index state"; curl -s -A "$A" https://poe.ninja/poe2/api/data/index-state | head -c 3000; echo
+          echo "=== economy page"; curl -s -A "$A" https://poe.ninja/poe2/economy | grep -o '"[a-zA-Z]*[Ll]eague[a-zA-Z]*":[^,]*' | sort -u | head -40
