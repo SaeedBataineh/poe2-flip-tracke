@@ -357,7 +357,7 @@ function tick(){
   const now=Date.now(),age=now-new Date(D.t);
   let s=`Updated ${dur(age)} ago · `;
   if(now<flash)s=`New prices loaded · `+s;
-  s+=age<75*60e3?`poe.ninja posts new prices about once an hour, and this page picks them up within a few minutes`:`poe.ninja hasn't posted new prices for a while, still checking`;
+  s+=age<75*60e3?`poe.ninja posts new prices about once an hour, and this page picks them up within a few minutes`:`these prices are over an hour old, still checking for new ones every minute`;
   if(lastCheck)s+=` · checked ${dur(now-lastCheck)} ago`;
   $('clock').textContent=s;
 }
