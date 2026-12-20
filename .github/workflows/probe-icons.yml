@@ -1,0 +1,18 @@
+name: Probe icons
+on:
+  push:
+    branches: [claude/project-thread-nqq8dw]
+    paths: [.github/workflows/probe-icons.yml]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          A='poe2-flip-tracker (icon check)'
+          for u in https://assets.poe.ninja/poe2/items/stackablecurrency/currencymodvalues.webp \
+                   https://assets.poe.ninja/poe2/items/stackablecurrency/currencyupgradetorare.webp \
+                   "https://poe.ninja/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlVG9SYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/9b80b44821/CurrencyUpgradeToRare.png" \
+                   "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlVG9SYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/9b80b44821/CurrencyUpgradeToRare.png"; do
+            echo "$(curl -s -o /dev/null -w '%{http_code} %{content_type} %{size_download}' -A "$A" -H 'Referer: https://saeedbataineh.github.io/' "$u") $u"; done
+          curl -s -A "$A" "https://poe.ninja/poe2/api/economy/exchange/current/overview?league=Conquerors%20of%20Wraeclast&type=Currency" | jq -c '[.items[:4][]|.image]'
+          curl -s -A "$A" "https://poe.ninja/poe2/api/economy/exchange/current/overview?league=Conquerors%20of%20Wraeclast&type=Runes" | jq -c '[.items[:3][]|.image]'
