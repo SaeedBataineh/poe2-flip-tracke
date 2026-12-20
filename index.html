@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoE2 Flip Tracker - Conquerors of Wraeclast</title>
+<meta name="description" content="Path of Exile 2 currency exchange flips for Conquerors of Wraeclast, ranked by profit using poe.ninja prices.">
+<link rel="icon" href="https://assets.poe.ninja/poe2/items/stackablecurrency/currencymodvalues.webp">
+<style>
+:root{--bg:#09090b;--panel:#18181b;--row:#1f1f23;--line:#27272a;--edge:rgba(110,185,247,.35);--ink:#fff;--mute:rgba(255,255,255,.6);--dim:rgba(255,255,255,.4);--blue:#6eb9f7;--up:#4ade80;--down:#f87171;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--blue);text-decoration:none}
+nav{display:flex;align-items:center;gap:16px;padding:10px 20px;border-bottom:1px solid var(--line)}
+nav .brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;color:var(--ink)}
+nav .crumb{color:var(--mute);font-size:14px}
+nav .links{margin-left:auto;display:flex;gap:4px}
+nav .links a{color:var(--ink);padding:5px 10px;border-radius:4px;font-size:14px}
+nav .links a:hover,nav .links a.on{background:rgba(255,255,255,.12);color:var(--blue)}
+main{max-width:1240px;margin:0 auto;padding:16px 20px 40px;display:grid;gap:16px}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:4px}
+.head{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;padding:16px 18px}
+h1{font-size:24px;font-weight:600;margin:0}
+h2{font-size:18px;font-weight:600;margin:0}
+.sub{color:var(--mute);font-size:12px}
+.stats{display:flex;flex-wrap:wrap;gap:10px}
+.stat{border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:8px 14px;min-width:160px}
+.stat .l{display:block;color:var(--mute);font-size:11px;text-transform:uppercase}
+.stat b{font-size:18px;font-weight:600;display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;justify-content:space-between;padding:14px 18px 10px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+label{display:flex;flex-direction:column;gap:3px;color:var(--mute);font-size:11px}
+input,select{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:7px 10px;min-height:36px}
+input[type=search]{min-width:220px}
+input[type=number]{width:90px}
+input:focus,select:focus{outline:none;border-color:var(--blue)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;font-weight:600;color:var(--mute);text-align:left;padding:8px 18px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
+th.n,td.n{text-align:right}
+td{padding:7px 18px;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody tr:hover{background:var(--row)}
+.it{display:flex;align-items:center;gap:8px}
+img.i{width:24px;height:24px;object-fit:contain;flex:none}
+img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px}
+.rate{display:inline-flex;align-items:center;gap:4px}
+.rate .eq{color:var(--dim);margin:0 2px}
+.up{color:var(--up)}.down{color:var(--down)}.m{color:var(--mute)}
+.note{color:var(--mute);font-size:12px;padding:10px 18px 14px;max-width:900px}
+.more{display:block;margin:10px auto 14px;background:var(--bg);color:var(--blue);border:1px solid var(--line);border-radius:4px;padding:7px 16px;font:inherit;cursor:pointer}
+.more[hidden]{display:none}
+@media(max-width:700px){nav .crumb{display:none}td,th{padding:7px 10px}.stat{min-width:0;flex:1}}
+</style>
+</head>
+<body>
+<nav>
+  <a class="brand" href="#"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencymodvalues.webp" alt="">PoE2 Flip Tracker</a>
+  <span class="crumb">Conquerors of Wraeclast / Currency Exchange</span>
+  <div class="links"><a href="#flips" class="on">Flips</a><a href="#prices">Prices</a></div>
+</nav>
+<main>
+  <section class="panel head">
+    <div>
+      <h1>Conquerors of Wraeclast Flips</h1>
+      <div class="sub" id="updated">Loading prices…</div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="panel" id="flips">
+    <div class="bar">
+      <div><h2>Top Flips</h2><div class="sub" id="fcount"></div></div>
+      <div class="filters">
+        <input id="q" type="search" placeholder="Search items" aria-label="Search items">
+        <label>Category<select id="cat"><option value="">All</option></select></label>
+        <label>Min volume (div/day)<input id="minv" type="number" min="0" step="10" value="20"></label>
+        <label>Sort by<select id="rank"><option value="edge">Profit</option><option value="raw">Profit at Div/Ex rate</option><option value="liq">Volume</option></select></label>
+        <label>Show<select id="held"><option value="">All flips</option><option value="1">Held since yesterday</option></select></label>
+      </div>
+    </div>
+    <div class="scroll"><table id="ftab"><thead><tr>
+      <th>Item</th><th>Buy</th><th>Sell</th><th class="n">Profit</th><th class="n">At Div/Ex rate</th><th class="n">Volume</th><th>Since yesterday</th>
+    </tr></thead><tbody></tbody></table></div>
+    <button class="more" id="fmore" hidden>Show more</button>
+    <p class="note" id="fnote"></p>
+  </section>
+
+  <section class="panel" id="prices">
+    <div class="bar">
+      <div><h2>Exchange Prices</h2><div class="sub" id="mcount"></div></div>
+      <div class="filters">
+        <input id="q2" type="search" placeholder="Search items" aria-label="Search items">
+        <label>Category<select id="cat2"><option value="">All</option></select></label>
+      </div>
+    </div>
+    <div class="scroll"><table id="mtab"><thead><tr>
+      <th data-k="name">Item</th><th data-k="cat">Category</th><th class="n" data-k="div">Divine</th><th class="n" data-k="ex">Exalted</th><th class="n" data-k="chaos">Chaos</th><th class="n" data-k="vol">Volume</th><th class="n" data-k="chg">7d</th>
+    </tr></thead><tbody></tbody></table></div>
+    <button class="more" id="mmore" hidden>Show more</button>
+    <p class="note">Prices from <a href="https://poe.ninja/poe2/economy">poe.ninja</a>, refreshed every hour. Exalted and Chaos columns use the Divine/Exalted and Divine/Chaos exchange rates. Not affiliated with Grinding Gear Games.</p>
+  </section>
+</main>
+
+<script>
+{
+const IMG='https://assets.poe.ninja/poe2/items/';
+const CUR={divine:{n:'Divine Orb',i:'stackablecurrency/currencymodvalues.webp'},exalted:{n:'Exalted Orb',i:'stackablecurrency/currencyaddmodtorare.webp'},chaos:{n:'Chaos Orb',i:'stackablecurrency/currencyrerollrare.webp'}};
+const KEY={d:'divine',e:'exalted',c:'chaos'};
+const PAGE=50;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=x=>x==null||!isFinite(x)?'-':x>=1000?Math.round(x).toLocaleString():x>=100?x.toFixed(0):x>=10?x.toFixed(1):x>=1?x.toFixed(2):x>=0.01?x.toFixed(3):x.toPrecision(2);
+const pct=x=>(x>0?'+':'')+(x*100).toFixed(1)+'%';
+const icon=(path,alt,cls='s')=>path?`<img class="${cls}" src="${esc(IMG+path)}" alt="${esc(alt)}" title="${esc(alt)}" loading="lazy">`:'';
+const cur=id=>icon(CUR[id].i,CUR[id].n);
+const median=a=>{a=[...a].sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:null};
+
+let D,items=[],flips=[],mkt=[],R,M,M1,fShown=PAGE,mShown=PAGE,sortK='vol',sortDir=-1;
+
+// The exchange only takes whole numbers on both sides. Find the smallest whole-number order
+// close to the market rate, rounding against you: pay more when buying, receive less when selling.
+function lot(r,side){
+  let best=null;
+  for(let y=1;y<=200;y++){
+    const x=side==='buy'?Math.max(1,Math.ceil(r*y-1e-9)):Math.floor(r*y+1e-9);
+    if(x<1||x>2000)continue;
+    const eff=x/y,loss=side==='buy'?eff/r-1:1-eff/r;
+    if(!best||loss<best.loss-1e-9)best={x,y,eff,loss};
+    if(loss<=0.01)break;
+  }
+  return best;
+}
+
+// What 1 Divine is worth inside item trades: median of (Exalted price / Divine price) across liquid items.
+function implied(field){
+  const out={divine:1};
+  for(const k of ['exalted','chaos']){
+    const xs=[];
+    for(const it of items){
+      const g=Object.fromEntries(it.pairs.map(p=>[p.id,p]));
+      if(g.divine&&g[k]&&Math.min(g.divine.vol,g[k].vol)>=20&&g.divine[field]&&g[k][field])xs.push(g[k][field]/g.divine[field]);
+    }
+    out[k]=median(xs);
+  }
+  return out;
+}
+
+function build(){
+  items=D.i.map(([name,cat,value,vol,chg,ps,img])=>({name,cat,value,vol,chg,img,
+    pairs:(ps||[]).map(([k,rate,v,h1])=>({id:KEY[k],rate,vol:v,h1}))}));
+  R={divine:1,...D.r};M=implied('rate');M1=implied('h1');
+  flips=[];mkt=[];
+  for(const it of items){
+    mkt.push({name:it.name,cat:it.cat,img:it.img,div:it.value,ex:it.value*R.exalted,chaos:it.value*R.chaos,vol:it.vol,chg:it.chg});
+    const ps=it.pairs.filter(p=>p.rate>0).map(p=>({...p,buy:lot(p.rate,'buy'),sell:lot(p.rate,'sell')}));
+    if(ps.length<2)continue;
+    let best=null;
+    for(const b of ps)for(const s of ps){
+      if(b===s||!b.buy||!s.sell)continue;
+      const edge=(s.sell.eff/M[s.id])/(b.buy.eff/M[b.id])-1;
+      const raw=(s.sell.eff/R[s.id])/(b.buy.eff/R[b.id])-1;
+      if(!best||edge>best.edge)best={b,s,edge,raw};
+    }
+    if(!best||best.edge<=0)continue;
+    const {b,s}=best;
+    const held=!!(b.h1&&s.h1&&M1.exalted&&(s.h1/M1[s.id])/(b.h1/M1[b.id])-1>0.02);
+    flips.push({...best,name:it.name,cat:it.cat,img:it.img,held,liq:Math.min(b.vol,s.vol)});
+  }
+}
+
+function header(){
+  const t=new Date(D.t);
+  $('updated').textContent=`Last updated ${t.toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}`;
+  const top=[...flips].filter(f=>f.liq>=50&&f.edge<=0.6&&f.held).sort((a,c)=>c.edge-a.edge)[0];
+  const stat=(label,val)=>`<div class="stat"><span class="l">${esc(label)}</span><b>${val}</b></div>`;
+  $('stats').innerHTML=[
+    top?stat('Best flip',`${icon(top.img,top.name)}<span class="up">${pct(top.edge)}</span>`):'',
+    stat('Divine price',`1 ${cur('divine')} = ${fmt(R.exalted)} ${cur('exalted')}`),
+    stat('Divine in item trades',`1 ${cur('divine')} ≈ ${fmt(M.exalted)} ${cur('exalted')}`)
+  ].join('');
+  $('fnote').textContent=`Profit compares what you pay and receive after rounding to whole numbers, using the rate item trades put on a Divine (about ${fmt(M.exalted)} Exalted). The Divine/Exalted pair itself trades at ${fmt(R.exalted)}, which is why "At Div/Ex rate" differs. Prices are poe.ninja daily averages, not the live order book, and gold fees are not included. Check the ratio in game and start with a small batch.`;
+}
+
+const rateCell=(x,a,y,b)=>`<span class="rate">${x} ${a}<span class="eq">→</span>${y} ${b}</span>`;
+
+function drawFlips(){
+  const q=$('q').value.trim().toLowerCase(),cat=$('cat').value,minv=+$('minv').value||0,k=$('rank').value,held=$('held').value;
+  const rows=flips.filter(f=>(!q||f.name.toLowerCase().includes(q))&&(!cat||f.cat===cat)&&f.liq>=minv&&f.edge<=0.6&&(!held||f.held)).sort((a,c)=>c[k]-a[k]);
+  $('ftab').tBodies[0].innerHTML=rows.slice(0,fShown).map(f=>`<tr>
+    <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}</span></div></td>
+    <td>${rateCell(f.b.buy.x,cur(f.b.id),f.b.buy.y,icon(f.img,f.name))}</td>
+    <td>${rateCell(f.s.sell.y,icon(f.img,f.name),f.s.sell.x,cur(f.s.id))}</td>
+    <td class="n up">${pct(f.edge)}</td>
+    <td class="n ${f.raw>0?'m':'down'}">${pct(f.raw)}</td>
+    <td class="n">${fmt(f.liq)} ${cur('divine')}</td>
+    <td class="m">${f.held?'Yes':'No'}</td></tr>`).join('')||'<tr><td colspan="7" class="m">No flips match these filters.</td></tr>';
+  $('fcount').textContent=`${rows.length} flips`;
+  $('fmore').hidden=rows.length<=fShown;
+}
+
+function drawMkt(){
+  const q=$('q2').value.trim().toLowerCase(),cat=$('cat2').value;
+  const rows=mkt.filter(r=>(!q||r.name.toLowerCase().includes(q))&&(!cat||r.cat===cat))
+    .sort((a,b)=>{const x=a[sortK],y=b[sortK];return (typeof x==='string'?x.localeCompare(y):(x??-1e9)-(y??-1e9))*sortDir});
+  $('mtab').tBodies[0].innerHTML=rows.slice(0,mShown).map(r=>`<tr>
+    <td><div class="it">${icon(r.img,r.name,'i')}<span>${esc(r.name)}</span></div></td>
+    <td class="m">${esc(r.cat)}</td>
+    <td class="n"><span class="rate">${fmt(r.div)} ${cur('divine')}</span></td>
+    <td class="n"><span class="rate">${fmt(r.ex)} ${cur('exalted')}</span></td>
+    <td class="n"><span class="rate">${fmt(r.chaos)} ${cur('chaos')}</span></td>
+    <td class="n">${fmt(r.vol)}</td>
+    <td class="n ${r.chg>0?'up':r.chg<0?'down':''}">${r.chg==null?'-':(r.chg>0?'+':'')+r.chg+'%'}</td></tr>`).join('');
+  $('mcount').textContent=`${rows.length} items`;
+  $('mmore').hidden=rows.length<=mShown;
+  document.querySelectorAll('#mtab th').forEach(th=>{th.querySelector('.m')?.remove();if(th.dataset.k===sortK)th.insertAdjacentHTML('beforeend',` <span class="m">${sortDir<0?'desc':'asc'}</span>`)});
+}
+
+function fillCats(){
+  const o=[...new Set(items.map(i=>i.cat))].sort().map(c=>`<option>${esc(c)}</option>`).join('');
+  $('cat').insertAdjacentHTML('beforeend',o);$('cat2').insertAdjacentHTML('beforeend',o);
+}
+
+for(const i of ['q','cat','minv','rank','held'])$(i).addEventListener('input',()=>{fShown=PAGE;drawFlips()});
+for(const i of ['q2','cat2'])$(i).addEventListener('input',()=>{mShown=PAGE;drawMkt()});
+$('fmore').addEventListener('click',()=>{fShown+=PAGE;drawFlips()});
+$('mmore').addEventListener('click',()=>{mShown+=PAGE;drawMkt()});
+document.querySelectorAll('#mtab th').forEach(th=>th.addEventListener('click',()=>{const k=th.dataset.k;sortDir=k===sortK?-sortDir:(k==='name'||k==='cat'?1:-1);sortK=k;drawMkt()}));
+document.querySelectorAll('nav .links a').forEach(a=>a.addEventListener('click',()=>{document.querySelectorAll('nav .links a').forEach(x=>x.classList.toggle('on',x===a))}));
+
+fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(d=>{D=d;build();fillCats();header();drawFlips();drawMkt()})
+  .catch(()=>{$('updated').textContent='Could not load price data.'});
+}
+</script>
+</body>
+</html>
