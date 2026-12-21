@@ -3,12 +3,12 @@
 // Classic script: in the browser it sets window.poe2MLFeatures; Node imports it for the same global.
 (function (root) {
   const CUR = { divine: 0, exalted: 1, chaos: 2 };
-  const FEATURES = ['edge', 'raw', 'loss', 'streak', 'prev_edge', 'lv_buy', 'lv_sell', 'lval', 'chg_buy', 'chg_sell', 'buy_cur', 'sell_cur', 'unit', 'hour', 'legs'];
+  const FEATURES = ['edge', 'raw', 'loss', 'streak', 'prev_edge', 'lv_buy', 'lv_sell', 'lval', 'chg_buy', 'chg_sell', 'buy_cur', 'sell_cur', 'unit', 'legs'];
   const lg = x => (x > 0 ? Math.log10(x) : -3);
 
   // f: a flip as the page builds it ({b, s, edge, raw}; b and s are pairs with id, rate, vol and buy/sell lots).
   // it: the item ({name, cat, pairs}). past: earlier updates, newest first, each {M, by:{name:{pairId:rate}}}.
-  // ctx: {routeEdge(cat, rates, M, buyId, sellId), hour (UTC), unit (traded one copy at a time), M}.
+  // ctx: {routeEdge(cat, rates, M, buyId, sellId), unit (traded one copy at a time), M}.
   function flipFeatures(f, it, past, ctx) {
     let streak = 1;
     for (const sn of past) {
@@ -29,7 +29,7 @@
       lval: M[f.b.id] ? lg(f.b.rate / M[f.b.id]) : -3,
       chg_buy: chg(f.b.id), chg_sell: chg(f.s.id),
       buy_cur: CUR[f.b.id], sell_cur: CUR[f.s.id],
-      unit: ctx.unit ? 1 : 0, hour: ctx.hour,
+      unit: ctx.unit ? 1 : 0,
       legs: it.pairs.filter(p => p.rate > 0 && p.vol >= 3).length
     };
   }
@@ -37,7 +37,7 @@
   // Gradient boosted trees exported by scripts/ml/train.py: chance the flip still pays next update.
   function predict(model, x) {
     let s = model.init;
-    const v = model.features.map(k => x[k]);
+    const v = model.features.map(k => Math.fround(x[k])); // sklearn compares in float32
     for (const [feat, thr, left, right, val] of model.trees) {
       let n = 0;
       while (left[n] !== -1) n = v[feat[n]] <= thr[n] ? left[n] : right[n];

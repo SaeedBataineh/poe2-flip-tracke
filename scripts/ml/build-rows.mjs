@@ -24,6 +24,13 @@ try { repoe = JSON.parse(readFileSync(new URL('repoe-base-items.json', CACHE), '
 const nameOf = nameMapper(current, repoe);
 const HR = loadHourly(new URL('hourly.json.gz', CACHE), nameOf);
 const cats = new Map(current.i.map(r => [r[0], r[1]]));
+{ // Item names come from three sources; if too few match, the model would learn from a different market than the page shows.
+  const seen = new Set(); for (const m of HR.at.values()) for (const n of m.keys()) seen.add(n);
+  const liquid = current.i.filter(r => r[3] >= 20), hit = liquid.filter(r => seen.has(r[0])).length;
+  console.log(`Names matched for ${hit} of ${liquid.length} items trading 20+ div`);
+  const MIN = Number(process.env.MIN_COVERAGE ?? 0.8);
+  if (hit < MIN * liquid.length) throw new Error(`Only ${hit}/${liquid.length} items matched GGG ids; not training on a partial market`);
+}
 const KEY = { d: 'divine', e: 'exalted', c: 'chaos' };
 console.log(`${HR.hours.length} hours from ${new Date(HR.hours[0] * 1e3).toISOString()} to ${new Date(HR.hours.at(-1) * 1e3).toISOString()}`);
 
@@ -81,7 +88,7 @@ for (const ts of HR.hours) {
   for (const it of now.items) {
     const f = bestFlip(it, now.M, now.R);
     if (!f) continue;
-    const x = flipFeatures(f, it, past, { routeEdge, M: now.M, hour: new Date(ts * 1e3).getUTCHours(), unit: UNIT.has(it.cat) });
+    const x = flipFeatures(f, it, past, { routeEdge, M: now.M, unit: UNIT.has(it.cat) });
     const en = routeEdge(it.cat, next.by[it.name], next.M, f.b.id, f.s.id);
     if (en == null) continue; // a leg stopped trading: unknown, not a failure
     lines.push([ts, JSON.stringify(it.name), ...FEATURES.map(k => +(+x[k]).toPrecision(5)), +en.toPrecision(5), en > 0 ? 1 : 0].join(','));

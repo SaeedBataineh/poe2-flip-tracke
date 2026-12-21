@@ -35,7 +35,7 @@ def export_trees(clf, features, X0):
     trees = []
     for est in clf.estimators_[:, 0]:
         t = est.tree_
-        trees.append([t.feature.tolist(), [r4(v) if v != -2 else 0 for v in t.threshold.tolist()],
+        trees.append([t.feature.tolist(), [float(v) if v != -2 else 0 for v in t.threshold.tolist()],
                       t.children_left.tolist(), t.children_right.tolist(),
                       [float(f'{v:.6g}') for v in t.value[:, 0, 0].tolist()]])
     lr = clf.learning_rate
@@ -132,6 +132,8 @@ def survival():
 
 # ---------------------------------------------------------------- 2. price forecasts
 HORIZONS = (3, 7)
+# Forecasts start from yesterday's (last complete) day, so a target h days from today is h + 1 days after it.
+SHIFT = 1
 FC_FEATS = ['day', 'lp', 'r1', 'r3', 'r7', 'lv', 'vchg', 'vola', 'prior', 'prior_n', 'lvl', 'cat', 'dow']
 
 
@@ -204,24 +206,25 @@ def forecasts(data):
                 if not s:
                     continue
                 # priors for past leagues come from the other past leagues; for this league from all past ones
-                for d in range(3, len(s) - h - 1):
+                hs = h + SHIFT
+                for d in range(3, len(s) - hs - 1):
                     f = series_feats(s, d, starts[li], cc)
                     if f is None:
                         continue
-                    a, b = smooth(s, d, trailing=True), smooth(s, d + h)
+                    a, b = smooth(s, d, trailing=True), smooth(s, d + hs)
                     if not a or not b:
                         continue
                     vol = s[d][1] or 0
                     if vol < 1:     # too thinly traded to learn from
                         continue
-                    pm, pn, f['lvl'] = prior_move(it, li, d, h, past)
+                    pm, pn, f['lvl'] = prior_move(it, li, d, hs, past)
                     f['prior'], f['prior_n'] = pm, pn
                     X.append([f[k] for k in FC_FEATS])
                     Y.append(max(-2.0, min(2.0, math.log(b / a))))
                     G.append(li)
                     VOL.append(vol)
                     prior_only.append(pm)
-                    PT.append(prior_move(it, li, d, h, past, skip=test_l))  # for the backtest: never look at the test league
+                    PT.append(prior_move(it, li, d, hs, past, skip=test_l))  # for the backtest: never look at the test league
         X, Y, G, prior_only = np.array(X), np.array(Y), np.array(G), np.array(prior_only)
         PT, VOL = np.array(PT), np.array(VOL)
         pi, pni, lvi = FC_FEATS.index('prior'), FC_FEATS.index('prior_n'), FC_FEATS.index('lvl')
@@ -271,9 +274,8 @@ def forecasts(data):
         r = now_vals.get(name)
         if not s or not r or not r[2]:
             continue
-        # Start from today (partial day) when poe.ninja has a price for it, else yesterday
-        d_now = next((d for d in (lc['days'] - 1, lc['days'] - 2) if series_feats(s, d, starts[cur], 0)), None)
-        if d_now is None:
+        d_now = lc['days'] - 2  # yesterday: the last complete day (today is lc['days'] - 1)
+        if not series_feats(s, d_now, starts[cur], 0):
             continue
         f = series_feats(s, d_now, starts[cur], cats.index(it['cat']))
         base = smooth(s, d_now, trailing=True)
@@ -285,7 +287,7 @@ def forecasts(data):
             if not out.get(h):
                 row.append(None)
                 continue
-            pm, pn, f['lvl'] = prior_move(it, cur, d_now, h, past)
+            pm, pn, f['lvl'] = prior_move(it, cur, d_now, h + SHIFT, past)
             f['prior'], f['prior_n'] = pm, pn
             x = np.array([[f[k] for k in FC_FEATS]])
             q = sorted(float(out[h]['models'][a].predict(x)[0]) for a in (0.1, 0.5, 0.9))

@@ -28,12 +28,10 @@ function routeEdge(cat,rates,M,bId,sId){
   if(!bl||!sl)return null;
   return (sl.eff/M[sId])/(bl.eff/M[bId])-1;
 }
-function chance(f,it,past,M,t){
+function chance(f,it,past,M){
   const S=ML?.survival;
   if(!S||!F||!window.poe2Lots)return null;
-  const lag=S.calibration?.lag??0;
-  const hour=((new Date(t).getUTCHours()-lag-1)%24+24)%24;
-  const x=F.flipFeatures(f,it,past,{routeEdge,M,hour,unit:window.poe2Lots.UNIT.has(it.cat)});
+  const x=F.flipFeatures(f,it,past,{routeEdge,M,unit:window.poe2Lots.UNIT.has(it.cat)});
   if(S.use==='model'&&S.model)return F.predict(S.model,x);
   const h=S.heuristic;
   if(!h)return null;
@@ -51,7 +49,7 @@ function survivalNote(){
     // reliability: [from, share that held, count] per band of predicted chance
     const band=(lo,hi)=>{let n=0,k=0;for(const [f,h,c] of e.reliability||[])if(f>=lo&&f<hi&&h!=null){n+=c;k+=h*c}return n?{p:k/n,n}:null};
     const low=band(0,0.8),high=band(0.95,2);
-    el.innerHTML=`<b>Next hour</b> is a machine-learning estimate (gradient-boosted trees) of the chance the flip still pays at the next poe.ninja update. It learned from ${S.rows.toLocaleString()} flips replayed with this page's own rules over the last ${days} days of GGG's hourly exchange history, which is what poe.ninja's prices are built from. Most flips here last more than an hour, so most scores are high; the low ones are the warning. Tested on the latest quarter of those hours, which it never trained on: ${low?`flips it scored under 80% still paid only ${pp(low.p)} of the time, while`:''} ${high?`flips it scored over 95% paid ${pp(high.p)} of the time`:''} (all flips: ${pp(e.base_rate)}). It sorts flips better than the "held N updates" count (${e.model.auc} vs ${e.heuristic.auc} on a scale where 0.5 is guessing). A prediction, not a guarantee.`;
+    el.innerHTML=`<b>Next hour</b> is a machine-learning estimate (gradient-boosted trees) of the chance the flip still pays at the next poe.ninja update. It learned from ${S.rows.toLocaleString()} flips replayed with this page's own rules over the last ${days} days of GGG's hourly exchange history, which is what poe.ninja's prices are built from. Most flips here last more than an hour, so most scores are high; the low ones are the warning. Tested on the latest quarter of those hours, which it never trained on: ${[low?`flips it scored under 80% still paid only ${pp(low.p)} of the time`:'',high?`flips it scored over 95% paid ${pp(high.p)} of the time`:''].filter(Boolean).join(', while ')||'see the scores'} (all flips: ${pp(e.base_rate)}). It sorts flips better than the "held N updates" count (${e.model.auc} vs ${e.heuristic.auc} on a scale where 0.5 is guessing). A prediction, not a guarantee.`;
   }else{
     el.innerHTML=`<b>Next hour</b> is an estimate from how often past flips with the same streak and profit still paid at the next update (${pp(S.heuristic?.overall)} overall). The machine-learning model isn't used yet: ${esc(S.why||'not enough data')}.`;
   }
@@ -80,10 +78,11 @@ function build(){
       const main=[...(c.ps||[])].sort((a,b)=>(b[2]||0)-(a[2]||0))[0];
       const was=before.get(c.name)?.[main?.[0]];
       const usual=ML.alerts?.move?.[c.name],uvol=ML.alerts?.vol?.[c.name];
+      const pairVol=(c.ps||[]).reduce((t,p)=>t+(p[2]||0),0);   // same measure as the daily baseline: all pairs together
       const move=main&&was>0&&main[1]>0?Math.log(main[1]/was):null;
       // Divine-priced pairs give "Divine per item"; Exalted/Chaos the same in that currency. Either way, up = dearer.
-      const z=move!=null&&usual?Math.abs(move)/Math.max(usual*Math.sqrt(hrs),0.004):null;
-      const vr=uvol>0?c.vol/uvol:null;
+      const z=move!=null&&usual!=null?Math.abs(move)/Math.max(usual*Math.sqrt(hrs),0.004):null;
+      const vr=uvol>0?pairVol/uvol:null;
       const priceFlag=z!=null&&z>=5&&Math.abs(move)>=0.05;
       const volFlag=vr!=null&&vr>=3&&c.vol>=50;
       if(!priceFlag&&!volFlag)continue;
@@ -98,7 +97,7 @@ function drawAlerts(){
   const S=window.poe2Data?.SNAPS||[];
   tb.innerHTML=al.slice(0,20).map(r=>`<tr>
     <td><div class="it">${icon(r.img,r.name,'i')}<span>${esc(r.name)}</span></div></td>
-    <td class="n"><span class="rate">${fmt(r.now)} ${div()}</span></td>
+    <td class="n"><span class="rate">${fmt(r.value)} ${div()}</span></td>
     <td class="n ${r.priceFlag?cls(r.move):'m'}">${pct(r.move)}</td>
     <td class="n ${r.priceFlag?'':'m'}">${r.z!=null?r.z.toFixed(1)+'×':'-'}</td>
     <td class="n ${r.volFlag?'':'m'}">${r.vr!=null?r.vr.toFixed(1)+'×':'-'}</td>
@@ -110,10 +109,11 @@ function drawAlerts(){
 
 const rng=f=>f?`<span class="sub">${pct(f.lo,0)} to ${pct(f.hi,0)}</span>`:'';
 function drawForecasts(){
-  const tb=$('xtab')?.tBodies[0];if(!tb)return;
+  const tb=$('xtab')?.tBodies[0];if(!tb||!ML)return;
+  if(!ML.forecast){tb.innerHTML='<tr><td colspan="8" class="m">Forecasts are not available right now.</td></tr>';$('xcount').textContent='';$('xmore').hidden=true;return}
   const q=$('xq').value.trim().toLowerCase(),cat=$('xcat').value,minv=+$('xminv').value||0,k=$('xsort').value;
   const key={up7:r=>r.m7,down7:r=>-r.m7,up3:r=>r.m3,vol:r=>r.vol}[k];
-  const rows=fc.filter(r=>(!q||r.name.toLowerCase().includes(q))&&(!cat||r.cat===cat)&&(r.vol||0)>=minv&&key(r)!=null).sort((a,b)=>key(b)-key(a));
+  const rows=fc.filter(r=>(!q||r.name.toLowerCase().includes(q))&&(!cat||r.cat===cat)&&(r.vol||0)>=minv&&Number.isFinite(key(r))).sort((a,b)=>key(b)-key(a));
   tb.innerHTML=rows.slice(0,shown).map(r=>`<tr>
     <td><div class="it">${icon(r.img,r.name,'i')}<span>${esc(r.name)}</span></div></td>
     <td class="m">${esc(r.cat)}</td>
@@ -142,11 +142,24 @@ function forecastNote(){
 }
 
 function fillCats(){
-  const sel=$('xcat');if(!sel||sel.options.length>1)return;
-  sel.insertAdjacentHTML('beforeend',[...new Set(fc.map(r=>r.cat))].sort().map(c=>`<option>${esc(c)}</option>`).join(''));
+  const sel=$('xcat');if(!sel)return;
+  const v=sel.value;
+  sel.innerHTML='<option value="">All</option>'+[...new Set(fc.map(r=>r.cat))].sort().map(c=>`<option>${esc(c)}</option>`).join('');
+  sel.value=[...sel.options].some(o=>o.value===v)?v:'';
 }
 
-function drawAll(){build();fillCats();drawAlerts();drawForecasts();forecastNote();survivalNote()}
+// Each part draws on its own, so one failing can't blank the others.
+function drawAll(){
+  if(!window.poe2Data)return;     // prices not loaded yet; index.html sends 'poe2-built' when they are
+  for(const f of [build,fillCats,drawAlerts,drawForecasts,forecastNote,survivalNote])try{f()}catch(e){console.error(e)}
+}
+function failed(){
+  const msg='Predictions could not be loaded right now.';
+  if($('acount'))$('acount').textContent=msg;
+  if($('xcount'))$('xcount').textContent=msg;
+  if($('fmlnote'))$('fmlnote').textContent='Next hour: '+msg;
+  for(const [id,n] of [['atab',7],['xtab',8]]){const tb=$(id)?.tBodies[0];if(tb)tb.innerHTML=`<tr><td colspan="${n}" class="m">${msg}</td></tr>`}
+}
 
 for(const i of ['xq','xcat','xminv','xsort'])$(i)?.addEventListener('input',()=>{shown=PAGE;drawForecasts()});
 $('xmore')?.addEventListener('click',()=>{shown+=PAGE;drawForecasts()});
@@ -154,10 +167,12 @@ document.addEventListener('poe2-built',()=>{if(ML)drawAll()});
 
 async function load(){
   try{
-    const m=await (await fetch('ml.json',{cache:'no-cache'})).json();
+    const res=await fetch('ml.json',{cache:'no-cache'});
+    if(!res.ok)throw new Error(res.status);
+    const m=await res.json();
     const fresh=!ML||m.t!==ML.t;ML=m;
     if(fresh){window.poe2Rebuild?.();drawAll()}
-  }catch(e){if(!ML){const el=$('xcount');if(el)el.textContent='Predictions could not be loaded.'}}
+  }catch(e){if(!ML)failed()}
 }
 load();
 setInterval(load,30*60e3); // the models retrain once a day

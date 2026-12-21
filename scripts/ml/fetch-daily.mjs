@@ -81,7 +81,8 @@ const lg = names.map(name => ({ name, current: name === LEAGUE,
 const order = [...lg].sort((a, b) => a.first - b.first);
 order.forEach((l, k) => {
   const end = k + 1 < order.length ? order[k + 1].first : Date.now();
-  l.days = Math.max(1, Math.min(MAX_DAYS, Math.round((end - l.first) / DAY) + (l.current ? 1 : 0)));
+  // past leagues: whole days until the next launch; this league: days so far, today (partial) included
+  l.days = Math.max(1, Math.min(MAX_DAYS, l.current ? Math.floor((end - l.first) / DAY) + 1 : Math.round((end - l.first) / DAY)));
 });
 
 // Price in Divine per day: volume-weighted across the item's Divine, Exalted and Chaos pairs.

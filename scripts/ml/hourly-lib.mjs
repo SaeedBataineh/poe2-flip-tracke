@@ -76,6 +76,9 @@ export function snapshotAt(H_, ts, cats, { win = 1, volScale = 1 } = {}) {
     items.get(o.name).pairs.push({ id: o.cur, rate: o.vc / o.vi, vol: o.vol * volScale });
   }
   const list = [...items.values()];
-  const R = coreInDiv(H_.at.get(ts));
-  return { ts, items: list, R: { divine: 1, exalted: R.exalted ? 1 / R.exalted : null, chaos: R.chaos ? 1 / R.chaos : null } };
+  // Div/Ex and Div/Chaos over the same window, like poe.ninja's core rates (data.json "r")
+  const rate = (item, cur) => { const o = acc.get(item + '|' + cur); return o?.vi > 0 ? o.vc / o.vi : null; };
+  const ex = rate('Divine Orb', 'exalted') ?? (rate('Exalted Orb', 'divine') ? 1 / rate('Exalted Orb', 'divine') : null);
+  const ch = rate('Divine Orb', 'chaos') ?? (rate('Chaos Orb', 'divine') ? 1 / rate('Chaos Orb', 'divine') : null);
+  return { ts, items: list, R: { divine: 1, exalted: ex, chaos: ch } };
 }
