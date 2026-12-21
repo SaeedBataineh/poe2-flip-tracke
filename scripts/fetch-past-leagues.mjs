@@ -9,6 +9,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 const BASE = 'https://poe.ninja/poe2/api';
 const LEAGUE = process.env.LEAGUE || 'Conquerors of Wraeclast';
 const START = process.env.LEAGUE_START || '2026-12-11';   // launch day of LEAGUE (UTC date)
+const LAUNCH = { 'Rise of the Abyssal': '2025-08-29' };    // launch days where poe.ninja's history starts late
 // poe.ninja's PoE2 exchange history starts with 0.3. index-state only lists the two newest retired leagues,
 // so older ones are named here. Leagues poe.ninja has no data for are skipped.
 const EXTRA = (process.env.EXTRA_LEAGUES || 'Fate of the Vaal,Rise of the Abyssal,The Third Edict,Dawn of the Hunt').split(',');
@@ -59,6 +60,10 @@ for (const name of names) {
   if (raw.length < 20) { console.log(`${name}: no data (${raw.length} items), skipped`); continue; }
   let first = Infinity;
   for (const r of raw) for (const p of r.pairs) for (const h of p.history || []) first = Math.min(first, Date.parse(h.timestamp.slice(0, 10)));
+  // poe.ninja's history for some leagues starts days after launch (Rise of the Abyssal: Sep 9, launch Aug 29).
+  // Day 1 must be launch day or every day number for that league is shifted.
+  if (LAUNCH[name]) first = Date.parse(LAUNCH[name] + 'T00:00:00Z');
+  else if (new Date(first).getUTCDay() !== 5) console.log(`warning: ${name} data starts on ${new Date(first).toISOString().slice(0, 10)}, not a Friday; add its launch day to LAUNCH`);
   leagues.push({ name, first, raw });
   console.log(`${name}: ${raw.length} items from ${new Date(first).toISOString().slice(0, 10)}`);
 }
