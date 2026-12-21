@@ -1,0 +1,40 @@
+name: Past league history
+
+# Pulls every past league's daily prices for the Investments section (past-leagues.json).
+# Past leagues don't change; the weekly run only picks up items that are new this league.
+# When a new league starts, set LEAGUE and LEAGUE_START in scripts/fetch-past-leagues.mjs.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '20 4 * * 1'
+  push:
+    paths:
+      - scripts/fetch-past-leagues.mjs
+      - .github/workflows/past-leagues.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: past-leagues-${{ github.ref }}
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Fetch past leagues from poe.ninja
+        run: node scripts/fetch-past-leagues.mjs
+      - name: Commit past-leagues.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add past-leagues.json
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Update past league history"
+          for i in 1 2 3 4; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin HEAD:"$GITHUB_REF_NAME" && exit 0; sleep $((i*5)); done
+          exit 1
