@@ -1,0 +1,39 @@
+name: Time of day
+
+# Works out when each item is usually cheapest and dearest (hours.json) from GGG's hourly
+# Currency Exchange history. Patterns need days of data, so once a day is plenty.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 2 * * *'
+  push:
+    paths:
+      - scripts/fetch-hours.mjs
+      - .github/workflows/hours.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hours-${{ github.ref }}
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Fetch hourly exchange history
+        run: node scripts/fetch-hours.mjs
+      - name: Commit hours.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add hours.json
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Update time-of-day patterns"
+          for i in 1 2 3 4; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin HEAD:"$GITHUB_REF_NAME" && exit 0; sleep $((i*5)); done
+          exit 1
