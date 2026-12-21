@@ -93,7 +93,7 @@ for (const [t, markets] of digests) {
     series.get(name).set(t, [s.pv / s.w, s.w]);
     total += s.w;
   }
-  activity.set(t, total);
+  if (total > 0) activity.set(t, total);   // hours before launch or with no digest would drag the averages down
 }
 
 // For each item: how far each hour's price sits from its 24-hour average, then the median of that by UTC hour.
