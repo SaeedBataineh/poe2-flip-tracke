@@ -130,7 +130,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px}
       </div>
     </div>
     <div class="scroll"><table id="ftab"><thead><tr>
-      <th>Item</th><th>Buy</th><th>Sell</th><th class="n">Profit</th><th class="n">At Div/Ex rate</th><th class="n">Volume</th><th>Held</th>
+      <th>Item</th><th>Buy</th><th>Sell</th><th class="n">Profit</th><th class="n">At Div/Ex rate</th><th class="n">Gold per lot</th><th class="n">Volume</th><th>Held</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="fmore" hidden>Show more</button>
     <p class="note" id="fnote"></p>
@@ -250,6 +250,9 @@ function divLot(r,side){
 // Build items (support gems, uncut gems) are bought one copy at a time: nobody wants 2 of the same gem.
 // They trade as 1 item for a whole number of Exalted, Chaos or Divine, never as a bundle.
 const UNIT=new Set(['Lineage Support Gems','Uncut Gems']);
+// Divine and Chaos are never traded in odd ratios, even against Exalted. Flipping the three core currencies
+// against each other is a loop, so the Currency Loops panel handles them, not the item flips.
+const CORE=new Set(['Divine Orb','Chaos Orb','Exalted Orb']);
 function unitLot(r,side){
   const x=side==='buy'?Math.ceil(r-1e-9):Math.floor(r+1e-9);
   if(x<1)return null;
@@ -259,7 +262,7 @@ function lot(r,side){
   let best=null;
   for(let y=1;y<=200;y++){
     const x=side==='buy'?Math.max(1,Math.ceil(r*y-1e-9)):Math.floor(r*y+1e-9);
-    if(x<1||x>2000)continue;
+    if(x<1||(y>1&&x>2000))continue;           // one pricey item is still a valid order
     const eff=x/y,loss=side==='buy'?eff/r-1:1-eff/r;
     if(!best||loss<best.loss-1e-9)best={x,y,eff,loss};
     if(loss<=0.01)break;
@@ -292,6 +295,7 @@ function build(){
   flips=[];mkt=[];
   for(const it of items){
     mkt.push({name:it.name,cat:it.cat,img:it.img,div:it.value,ex:it.value*R.exalted,chaos:it.value*R.chaos,vol:it.vol,chg:it.chg});
+    if(CORE.has(it.name))continue;
     const unit=UNIT.has(it.cat),L=p=>unit?unitLot:p.id==='exalted'?lot:divLot;
     const ps=it.pairs.filter(p=>p.rate>0&&p.vol>=MINLEG).map(p=>({...p,buy:L(p)(p.rate,'buy'),sell:L(p)(p.rate,'sell')}));
     if(ps.length<2)continue;
@@ -302,7 +306,7 @@ function build(){
       const raw=(s.sell.eff/R[s.id])/(b.buy.eff/R[b.id])-1;
       if(!best||edge>best.edge)best={b,s,edge,raw};
     }
-    if(!best||best.edge<=0)continue;
+    if(!best||!(best.edge>0)||!isFinite(best.edge))continue;
     const {b,s}=best;
     let streak=1;                                      // how many updates in a row this exact route was profitable
     for(const sn of past){
@@ -326,9 +330,11 @@ function header(){
     stat('Divine price',`1 ${cur('divine')} = ${fmt(R.exalted)} ${cur('exalted')}`),
     stat('Divine in item trades',`1 ${cur('divine')} ≈ ${fmt(M.exalted)} ${cur('exalted')}`)
   ].join('');
-  $('fnote').textContent=`Profit compares what you pay and receive after rounding to whole numbers, using the rate item trades put on a Divine (about ${fmt(M.exalted)} Exalted). The Divine/Exalted pair itself trades at ${fmt(R.exalted)}, which is why "At Div/Ex rate" differs. Prices are poe.ninja daily averages, not the live order book, and gold fees are not included. Check the ratio in game and start with a small batch.`;
+  $('fnote').textContent=`Profit compares what you pay and receive after rounding to whole numbers, using the rate item trades put on a Divine (about ${fmt(M.exalted)} Exalted). The Divine/Exalted pair itself trades at ${fmt(R.exalted)}, which is why "At Div/Ex rate" differs. Prices are poe.ninja daily averages, not the live order book, and "Gold per lot" is the fee for one buy order plus one sell order ("+ ?" means the item's fee is unknown). Check the ratio in game and start with a small batch.`;
 }
 
+// Gold for one buy order plus one sell order: you pay gold for what you receive.
+const flipGold=f=>{const gi=goldOf(f.name),gc=goldOf(CUR[f.s.id].n)||0;return goldFmt((gi?f.b.buy.y*gi:0)+f.s.sell.x*gc)+(gi?'':' + ?')};
 const heldTxt=f=>f.streak>1?`${f.streak} updates in a row`:'New this update';
 const rateCell=(x,a,y,b)=>`<span class="rate">${x} ${a}<span class="eq">→</span>${y} ${b}</span>`;
 
@@ -341,8 +347,9 @@ function drawFlips(){
     <td>${rateCell(f.s.sell.y,icon(f.img,f.name),f.s.sell.x,cur(f.s.id))}</td>
     <td class="n up">${pct(f.edge)}</td>
     <td class="n ${f.raw>0?'m':'down'}">${pct(f.raw)}</td>
+    <td class="n">${flipGold(f)}</td>
     <td class="n">${fmt(f.liq)} ${cur('divine')}</td>
-    <td class="m">${heldTxt(f)}</td></tr>`).join('')||'<tr><td colspan="7" class="m">No flips match these filters.</td></tr>';
+    <td class="m">${heldTxt(f)}</td></tr>`).join('')||'<tr><td colspan="8" class="m">No flips match these filters.</td></tr>';
   $('fcount').textContent=`${rows.length} flips`;
   $('fmore').hidden=rows.length<=fShown;
 }
@@ -419,8 +426,8 @@ function plan(){
     if(r&&r.profit>0)rows.push(r);
   }
   const maxG=$('pgold').value===''?Infinity:+$('pgold').value,minP=+$('pmin').value||0,hideUnk=$('punk').value,k=$('psort').value;
-  const shown=rows.filter(r=>r.gold<=maxG&&r.profit>=minP&&(!hideUnk||r.goldKnown))
-    .sort((a,b)=>k==='gold'?a.gold-b.gold:k==='eff'&&a.goldKnown!==b.goldKnown?b.goldKnown-a.goldKnown:b[k]-a[k]);
+  const shown=rows.filter(r=>(r.goldKnown||maxG===Infinity)&&r.gold<=maxG&&r.profit>=minP&&(!hideUnk||r.goldKnown))
+    .sort((a,b)=>(k==='gold'||k==='eff')&&a.goldKnown!==b.goldKnown?b.goldKnown-a.goldKnown:k==='gold'?a.gold-b.gold:b[k]-a[k]);
   $('ptab').tBodies[0].innerHTML=shown.slice(0,15).map(r=>{const f=r.f;return `<tr>
     <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}<br><span class="sub">${heldTxt(f)}</span></span></div></td>
     <td><ol class="steps">${r.steps.map(st=>`<li>${st.t}<br><span class="sub">Ratio to enter: ${st.r} · gold ${st.unk?`<input class="gfee" type="number" min="0" step="1" placeholder="fee?" title="Gold per item, as the exchange shows it in game" data-n="${esc(st.nm)}"> per item`:goldFmt(st.g)}${st.left>0?` · ${st.left} left over`:''}${st.keep>0?` · ${num(st.keep)} ${esc(CUR[st.ks].n)} kept`:''}</span></li>`).join('')}</ol></td>
@@ -456,14 +463,14 @@ function drawLoops(){
       steps.push(`Pay <b>${num(n*L.x)}</b> ${cur(a)} for <b>${num(n*L.y)}</b> ${cur(b)}<br><span class="sub">Ratio to enter: ${L.x} ${cur(a)} : ${L.y} ${cur(b)} · gold ${goldFmt(g)}</span>`);
     }
     if(!ok)continue;
-    const profit=val(W)-10;
-    out.push({path,steps,gold,profit});
+    const profit=W.divine-10,kept=['exalted','chaos'].filter(c=>W[c]>0).map(c=>`${num(W[c])} ${cur(c)}`).join(' + ');
+    out.push({path,steps,gold,profit,kept});
   }
   $('ltab').tBodies[0].innerHTML=out.sort((a,b)=>b.profit-a.profit).map(l=>`<tr>
     <td>${l.path.map(c=>cur(c)).join(' → ')}</td>
     <td><ol class="steps">${l.steps.map(x=>`<li>${x}</li>`).join('')}</ol></td>
     <td class="n">${goldFmt(l.gold)}</td>
-    <td class="n ${l.profit>0?'up':'down'}">${l.profit>0?'+':''}${fmt(l.profit)} ${cur('divine')}</td>
+    <td class="n ${l.profit>0?'up':'down'}">${l.profit>0?'+':''}${fmt(l.profit)} ${cur('divine')}${l.kept?`<br><span class="sub">+ ${l.kept} left over</span>`:''}</td>
     <td class="n ${l.profit>0?'up':'down'}">${pct(l.profit/10)}</td></tr>`).join('')||'<tr><td colspan="5" class="m">No loop data right now.</td></tr>';
 }
 
@@ -475,7 +482,7 @@ function drawSpreads(){
   const rows=[];
   for(const [name,k,lo,hi,vi,vc] of list||[]){
     const c=C[k],it=meta[name];if(!it)continue;
-    const L=UNIT.has(it.cat)?unitLot:c==='exalted'?lot:divLot,b=L(lo,'buy'),sl=L(hi,'sell');
+    const L=UNIT.has(it.cat)?unitLot:c==='exalted'&&!CORE.has(name)?lot:divLot,b=L(lo,'buy'),sl=L(hi,'sell');
     if(!b||!sl)continue;
     const spread=sl.eff/b.eff-1,traded=vc/R[c];
     if(spread<minS||traded<minV)continue;
