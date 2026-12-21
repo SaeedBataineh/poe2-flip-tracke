@@ -16,65 +16,76 @@ const icon=(path,alt,c='s')=>path?`<img class="${c}" src="${esc(src(path))}" alt
 const div=()=>icon(DIV,'Divine Orb');
 const median=a=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:null};
 
-let L,now,rows=[],shown=PAGE,day=1;
+let L,now,base=[],shown=PAGE,day=1,target=null;
 // Smoothed value around a league day (median of the day before, the day and the day after), so one odd day doesn't decide it.
 const at=(arr,d)=>d<1||d>arr.length?null:median([arr[d-2],arr[d-1],arr[d]]);
+const dateOf=d=>new Date(Date.parse(L.start+'T00:00:00Z')+(d-1)*DAY);
+const prevDateOf=d=>new Date(Date.parse(L.prevStart+'T00:00:00Z')+(d-1)*DAY);
+const md=t=>t.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
 
 function leagueDay(){return Math.floor((Date.now()-Date.parse(L.start+'T00:00:00Z'))/DAY)+1}
 
+// Items you can buy now that also traded last league on today's league day.
 function build(){
   day=leagueDay();
   const cur=new Map((now?.i||[]).map(([name,cat,value,vol,chg,ps,img])=>[name,{value,vol,chg,img}]));
-  rows=[];
+  base=[];
   for(const [name,cat,img,price,vol] of L.i){
     const c=cur.get(name);
-    if(!c||!(c.value>0))continue;                    // only items you can buy in this league
-    const base=at(price,day);
-    if(!base)continue;
-    const g=k=>{const p=at(price,day+k);return p?p/base-1:null};
-    let peak=null,peakDay=null;
-    for(let d=day+1;d<=Math.min(day+30,price.length);d++){const p=at(price,d);if(p&&(peak==null||p>peak)){peak=p;peakDay=d}}
+    if(!c||!(c.value>0))continue;
+    const then=at(price,day);
+    if(!then)continue;
     const prev7=at(price,day-7);
-    rows.push({name,cat,img:c.img||img||null,now:c.value,nowVol:c.vol,nowChg:c.chg==null?null:c.chg/100,
-      then:base,vol:at(vol,day),g7:g(7),g14:g(14),g30:g(30),
-      peak:peak?peak/base-1:null,peakDay,past:prev7?base/prev7-1:null});
+    base.push({name,cat,img:c.img||img||null,price,now:c.value,nowChg:c.chg==null?null:c.chg/100,then,
+      vol:at(vol,day),past:prev7?then/prev7-1:null});
   }
+  // The slider runs from tomorrow's league day to the last day of last league's data.
+  const sl=$('iday'),lo=Math.min(day+1,L.days),hi=L.days;
+  sl.min=lo;sl.max=hi;
+  if(target==null)target=Math.min(day+14,hi);
+  target=Math.max(lo,Math.min(hi,target));sl.value=target;
+  $('imin').textContent=`Day ${lo}`;$('imax').textContent=`Day ${hi}`;
+}
+
+function rowsFor(t){
+  return base.map(r=>{
+    const p=at(r.price,t);
+    let peak=null,peakDay=null;
+    for(let d=day+1;d<=t;d++){const x=at(r.price,d);if(x&&(peak==null||x>peak)){peak=x;peakDay=d}}
+    return {...r,chg:p?p/r.then-1:null,peak:peak?peak/r.then-1:null,peakDay};
+  });
 }
 
 function draw(){
   if(!L)return;
+  target=+$('iday').value;
   const q=$('iq').value.trim().toLowerCase(),cat=$('icat').value,minv=+$('iminv').value||0,k=$('ih').value,same=$('isame').value;
-  const list=rows.filter(r=>(!q||r.name.toLowerCase().includes(q))&&(!cat||r.cat===cat)&&(r.vol||0)>=minv&&r[k]!=null
+  const list=rowsFor(target).filter(r=>(!q||r.name.toLowerCase().includes(q))&&(!cat||r.cat===cat)&&(r.vol||0)>=minv&&r[k]!=null
       &&(!same||(r.past!=null&&r.nowChg!=null&&Math.sign(r.past)===Math.sign(r.nowChg))))
     .sort((a,b)=>b[k]-a[k]);
-  const H={g7:7,g14:14,g30:30,peak:30}[k];
-  $('itab').tBodies[0].innerHTML=list.slice(0,shown).map(r=>{
-    const g=k==='peak'?r.peak:r[k];
-    return `<tr>
+  const n=target-day;
+  $('ilbl').innerHTML=`<b>Day ${target}</b> · ${md(dateOf(target))} · ${n} day${n===1?'':'s'} from now (today is day ${day})`;
+  $('ichg').textContent=`Change by day ${target}`;
+  $('itarget').textContent=`Price on day ${target}`;
+  $('itab').tBodies[0].innerHTML=list.slice(0,shown).map(r=>`<tr>
     <td><div class="it">${icon(r.img,r.name,'i')}<span>${esc(r.name)}</span></div></td>
     <td class="m">${esc(r.cat)}</td>
     <td class="n"><span class="rate">${fmt(r.now)} ${div()}</span></td>
-    <td class="n ${cls(r.g7)}">${pct(r.g7)}</td>
-    <td class="n ${cls(r.g14)}">${pct(r.g14)}</td>
-    <td class="n ${cls(r.g30)}">${pct(r.g30)}</td>
+    <td class="n ${cls(r.chg)}">${pct(r.chg)}</td>
+    <td class="n"><span class="rate">${r.chg!=null?fmt(r.now*(1+r.chg)):'-'} ${div()}</span></td>
     <td class="n">${r.peak!=null&&r.peak>0?`<span class="up">${pct(r.peak)}</span> <span class="m">day ${r.peakDay}</span>`:'<span class="m">no rise</span>'}</td>
-    <td class="n"><span class="rate">${g!=null?fmt(r.now*(1+g)):'-'} ${div()}</span></td>
     <td class="n"><span class="${cls(r.past)}">${pct(r.past)}</span> <span class="m">/</span> <span class="${cls(r.nowChg)}">${pct(r.nowChg)}</span></td>
-    <td class="n">${fmt(r.vol)}</td></tr>`}).join('')||'<tr><td colspan="10" class="m">No items match these filters.</td></tr>';
-  $('itarget').textContent=k==='peak'?'Price at peak':`Price in ${H}d`;
-  $('icount').textContent=`League day ${day} of ${L.league} · ${list.length} items · pattern from ${L.prev}, day ${day} onward`;
+    <td class="n">${fmt(r.vol)}</td></tr>`).join('')||'<tr><td colspan="8" class="m">No items match these filters.</td></tr>';
+  $('icount').textContent=`League day ${day} of ${L.league} · ${list.length} items · pattern from ${L.prev}`;
   $('imore').hidden=list.length<=shown;
-  const thenDate=new Date(Date.parse(L.prevStart+'T00:00:00Z')+(day-1)*DAY);
-  const left=L.days-day;
-  $('inote').innerHTML=`These are <b>not predictions</b>. Each % is how the item's Divine price moved in ${esc(L.prev)} from league day ${day} (${thenDate.toLocaleDateString([], {month:'short',day:'numeric'})}) to day ${day}+7, +14 and +30. `+
-    `${left<30?`${esc(L.prev)} only lasted ${L.days} days, so later columns run out. `:''}`+
-    `Prices are 3-day medians around each day. ${esc(L.league)} is the 1.0 launch with new items, more players and other drop rates, so patterns can break. `+
+  $('inote').innerHTML=`These are <b>not predictions</b>. Each % is how the item's Divine price moved in ${esc(L.prev)} from league day ${day} (${md(prevDateOf(day))}) to day ${target} (${md(prevDateOf(target))}); "Price on day ${target}" applies that change to today's price. `+
+    `${esc(L.prev)} lasted ${L.days} days, so the slider stops there. Prices are 3-day medians around each day. ${esc(L.league)} is the 1.0 launch with new items, more players and other drop rates, so patterns can break. `+
     `"Last 7d" compares how the item moved over the 7 days before day ${day} last league with its 7-day change now; "Same trend so far" keeps only items moving the same way in both. `+
     `Low volume items swing wildly, so keep the volume filter up and buy in small batches.`;
 }
 
 function fillCats(){
-  const o=[...new Set(rows.map(r=>r.cat))].sort().map(c=>`<option>${esc(c)}</option>`).join('');
+  const o=[...new Set(base.map(r=>r.cat))].sort().map(c=>`<option>${esc(c)}</option>`).join('');
   $('icat').insertAdjacentHTML('beforeend',o);
 }
 
@@ -85,7 +96,7 @@ async function load(first){
   }catch(e){if(first)$('icount').textContent='Could not load last league data.'}
 }
 
-for(const i of ['iq','icat','iminv','ih','isame'])$(i).addEventListener('input',()=>{shown=PAGE;draw()});
+for(const i of ['iq','icat','iminv','ih','isame','iday'])$(i).addEventListener('input',()=>{shown=PAGE;draw()});
 $('imore').addEventListener('click',()=>{shown+=PAGE;draw()});
 document.querySelectorAll('#itab th[data-h]').forEach(th=>th.addEventListener('click',()=>{$('ih').value=th.dataset.h;shown=PAGE;draw()}));
 load(true);
