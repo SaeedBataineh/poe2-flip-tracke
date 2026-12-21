@@ -47,7 +47,7 @@ function draw(){
     <td class="n">${r.days}</td>
     <td class="n">${fmt(r.vol)}</td></tr>`).join('')||'<tr><td colspan="7" class="m">No items match these filters.</td></tr>';
   $('tmore').hidden=list.length<=shown;
-  $('tcount').textContent=`${list.length} items · hours in ${TZ} · from ${H.days} days of hourly trades`;
+  $('tcount').textContent=`${list.length} items · hours in ${TZ} · from ${Math.round(H.days)} days of hourly trades`;
   // The whole market: share of each day's trading that happens in each local hour.
   const act=Array(24).fill(0);H.act.forEach((v,u)=>{act[local(u)]+=v||0});
   const top=Math.max(...act)||1,busy=act.indexOf(Math.max(...act)),quiet=act.indexOf(Math.min(...act));
