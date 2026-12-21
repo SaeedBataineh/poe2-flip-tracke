@@ -68,7 +68,7 @@ try {
 } catch (e) { console.log(`No snapshot kept: ${e.message}`); }
 
 // Hourly low/high ratios per pair from GGG's public exchange history (one digest per finished hour).
-// Item ids are game paths; names come from Path of Building's CurrencyNames table, or failing that
+// Item ids are game paths; names come from Path of Building's CurrencyNames table or RePoE's base items, or failing that
 // from the item's icon file name, which usually matches the end of its game path.
 let spreads = [];
 try { spreads = await gggSpreads(rows); console.log(`${spreads[1]?.length || 0} spreads from GGG`); }
@@ -79,7 +79,9 @@ const NOW = new Date().toISOString();
 try {   // running held-streak counts per flip route (no upper limit)
   const SF = new URL('../streaks.json', import.meta.url);
   let prev = null; try { prev = JSON.parse(await readFile(SF, 'utf8')); } catch {}
-  await writeFile(SF, JSON.stringify(nextStreaks(prev, NOW, rows, {})));
+  let same = false; try { same = JSON.parse(await readFile(OUT, 'utf8')).h === process.env.SRC_HASH; } catch {}
+  // A forced rebuild of the same poe.ninja prices is not a new update: keep the counts, just restamp them.
+  await writeFile(SF, JSON.stringify(same && prev ? { t: NOW, r: prev.r } : nextStreaks(prev, NOW, rows, {})));
 } catch (e) { console.log(`Streaks not updated: ${e.message}`); }
 await writeFile(OUT, `{"t":${JSON.stringify(NOW)},${process.env.SRC_HASH ? `"h":${JSON.stringify(process.env.SRC_HASH)},` : ''}"league":${JSON.stringify(LEAGUE)},"r":${JSON.stringify({ exalted: rates.exalted, chaos: rates.chaos })},"s":${JSON.stringify(spreads)},"i":[\n${body}\n]}\n`);
 console.log(`Wrote ${rows.length} items for ${LEAGUE}`);
@@ -89,7 +91,12 @@ async function gggSpreads(rows) {
   const tracked = new Set(rows.map(r => r[0]));
   const byIcon = {};
   for (const r of rows) if (r[6]) byIcon[r[6].split('/').pop().replace(/\.\w+$/, '').toLowerCase()] = r[0];
-  const nameOf = id => (tracked.has(names[id]) ? names[id] : null) || byIcon[id.split('/').pop().toLowerCase()] || null;
+  let repoe = {};   // RePoE's export of the game's base items names nearly everything the exchange trades
+  try {
+    const r = await fetch('https://repoe-fork.github.io/poe2/base_items.json', { headers: { 'User-Agent': 'poe2-flip-tracker/1.0 (GitHub Action)' }, signal: AbortSignal.timeout(60e3) });
+    if (r.ok) repoe = await r.json();
+  } catch (e) { console.log(`RePoE names unavailable: ${e.message}`); }
+  const nameOf = id => [names[id], repoe[id]?.name].find(n => n && tracked.has(n)) || byIcon[id.split('/').pop().toLowerCase()] || null;
   const CORE = { 'Divine Orb': 'd', 'Exalted Orb': 'e', 'Chaos Orb': 'c' };
   const hour = Math.floor(Date.now() / 3600e3) * 3600;
   for (let back = 1; back <= 3; back++) {

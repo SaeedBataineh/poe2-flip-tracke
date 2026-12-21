@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: '23 */3 * * *'
   workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild the data once even if poe.ninja hasn't changed
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -43,6 +48,8 @@ jobs:
           if [ "$since_ok" -gt 79200 ] && [ "$since_any" -gt 10800 ]; then gh api -X POST "$W/dispatches" -f ref=main; fi
       - name: Watch poe.ninja and publish new prices
         id: watch
+        env:
+          FORCE: ${{ inputs.force }}
         run: node scripts/watch.mjs
       - name: Start the next watcher
         if: ${{ !cancelled() }}

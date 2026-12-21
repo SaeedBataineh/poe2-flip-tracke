@@ -27,12 +27,14 @@ async function publishedHash() {
 sh('git config user.name "github-actions[bot]"');
 sh('git config user.email "41898+github-actions[bot]@users.noreply.github.com"');
 const stop = Date.now() + RUN_FOR;
+let forced = false;
 let failedHash = null, failedAt = 0;
 while (Date.now() < stop) {
   try {
     const h = await sourceHash(), had = await publishedHash();
     const when = new Date().toISOString().slice(11, 19);
-    if (h === had) console.log(`${when} no change (${h})`);
+    const force = process.env.FORCE === 'true' && !forced; // a manual run can ask to rebuild once even if prices haven't changed
+    if (h === had && !force) console.log(`${when} no change (${h})`);
     else if (h === failedHash && Date.now() - failedAt < 15 * 60e3) console.log(`${when} publishing ${h} failed recently, waiting before retrying`);
     else if (stop - Date.now() < 12 * 60e3) { console.log(`${when} new prices, leaving them to the next watcher`); break; }
     else {
