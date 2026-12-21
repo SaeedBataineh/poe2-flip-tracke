@@ -26,6 +26,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      # GitHub's scheduler doesn't fire on this repo, so the watcher also starts the daily model retrain.
+      # Never blocks the chain: a failure here is ignored.
+      - name: Start the daily prediction retrain if it is due
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          W="repos/${{ github.repository }}/actions/workflows/ml.yml"
+          ok=$(gh api "$W/runs?status=success&per_page=1" --jq '.workflow_runs[0].created_at // "1970-01-01T00:00:00Z"')
+          any=$(gh api "$W/runs?per_page=1" --jq '.workflow_runs[0].created_at // "1970-01-01T00:00:00Z"')
+          now=$(date +%s); since_ok=$(( now - $(date -d "$ok" +%s) )); since_any=$(( now - $(date -d "$any" +%s) ))
+          echo "Last good prediction run: $ok ($((since_ok/3600))h ago); last attempt: $any"
+          # due once a day; after a failed run, try again 3 hours later
+          if [ "$since_ok" -gt 79200 ] && [ "$since_any" -gt 10800 ]; then gh api -X POST "$W/dispatches" -f ref=main; fi
       - name: Watch poe.ninja and publish new prices
         id: watch
         run: node scripts/watch.mjs

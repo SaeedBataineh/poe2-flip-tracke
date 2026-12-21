@@ -76,14 +76,14 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
 #itab th.lg{max-width:84px}
 #itab td .sub{font-size:11px}
 #itab .it span{white-space:normal;min-width:130px}
-@media(max-width:700px){nav .crumb{display:none}td,th{padding:7px 10px}.stat{min-width:0;flex:1}}
+@media(max-width:700px){nav{flex-wrap:wrap}nav .links{flex-wrap:wrap;margin-left:0}#xtab th:nth-child(2),#xtab td:nth-child(2){display:none}nav .crumb{display:none}td,th{padding:7px 10px}.stat{min-width:0;flex:1}}
 </style>
 </head>
 <body>
 <nav>
   <a class="brand" href="#"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencymodvalues.webp" alt="">PoE2 Flip Tracker</a>
   <span class="crumb">Conquerors of Wraeclast / Currency Exchange</span>
-  <div class="links"><a href="#plan" class="on">My Budget</a><a href="#flips">Flips</a><a href="#more">Loops &amp; Spreads</a><a href="#invest">Investments</a><a href="#timing">Best Hours</a><a href="#prices">Prices</a></div>
+  <div class="links"><a href="#plan" class="on">My Budget</a><a href="#flips">Flips</a><a href="#more">Loops &amp; Spreads</a><a href="#invest">Investments</a><a href="#predict">Forecasts</a><a href="#timing">Best Hours</a><a href="#prices">Prices</a></div>
 </nav>
 <main>
   <section class="panel head">
@@ -125,15 +125,16 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
         <input id="q" type="search" placeholder="Search items" aria-label="Search items">
         <label>Category<select id="cat"><option value="">All</option></select></label>
         <label>Min volume (div/day)<input id="minv" type="number" min="0" step="10" value="20"></label>
-        <label>Sort by<select id="rank"><option value="edge">Profit</option><option value="raw">Profit at Div/Ex rate</option><option value="liq">Volume</option></select></label>
+        <label>Sort by<select id="rank"><option value="edge">Profit</option><option value="raw">Profit at Div/Ex rate</option><option value="liq">Volume</option><option value="p">Most likely to hold</option></select></label>
         <label>Show<select id="held"><option value="">All flips</option><option value="2">Held 2+ updates in a row</option><option value="3">Held 3+ updates in a row</option></select></label>
       </div>
     </div>
     <div class="scroll"><table id="ftab"><thead><tr>
-      <th>Item</th><th>Buy</th><th>Sell</th><th class="n">Profit</th><th class="n">At Div/Ex rate</th><th class="n">Gold per lot</th><th class="n">Volume</th><th>Held</th>
+      <th>Item</th><th>Buy</th><th>Sell</th><th class="n">Profit</th><th class="n">At Div/Ex rate</th><th class="n">Gold per lot</th><th class="n">Volume</th><th class="n" title="Chance this flip still pays at the next poe.ninja update (a prediction)">Next hour</th><th title="How many poe.ninja updates in a row this flip has paid">Held</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="fmore" hidden>Show more</button>
     <p class="note" id="fnote"></p>
+    <p class="note" id="fmlnote"></p>
   </section>
 
   <section class="panel" id="more">
@@ -174,6 +175,28 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
     <div class="scroll"><table id="itab"><thead><tr id="ihead"></tr></thead><tbody></tbody></table></div>
     <button class="more" id="imore" hidden>Show more</button>
     <p class="note" id="inote"></p>
+  </section>
+
+  <section class="panel" id="predict">
+    <div class="bar"><div><h2>Unusual Moves</h2><div class="sub" id="acount">Loading predictions…</div></div></div>
+    <div class="scroll"><table id="atab"><thead><tr>
+      <th>Item</th><th class="n">Price</th><th class="n">Since last update</th><th class="n" title="This move compared with the item's usual move between updates over the last 7 days">vs usual move</th><th class="n" title="Volume now compared with the item's usual volume over the last 7 days, allowing for how busy the whole market is">vs usual volume</th><th class="n">Volume</th><th>What happened</th>
+    </tr></thead><tbody></tbody></table></div>
+    <p class="note">Flags items whose price moved at least 5 times more than it usually does between poe.ninja updates (and at least 5%), or that trade at least 3 times their usual volume (compared with how busy the whole market is right now). Spikes like these often come before a bigger move or point to a mispriced item, but they can also reverse within the hour. Usual moves are learned each day from the last 7 days of GGG's hourly exchange history.</p>
+    <div class="bar" style="margin-top:12px">
+      <div><h2>Price Forecasts</h2><div class="sub" id="xcount">Loading predictions…</div></div>
+      <div class="filters">
+        <input id="xq" type="search" placeholder="Search items" aria-label="Search items">
+        <label>Category<select id="xcat"><option value="">All</option></select></label>
+        <label>Min volume (div/day)<input id="xminv" type="number" min="0" step="10" value="20"></label>
+        <label>Sort by<select id="xsort"><option value="up7">Biggest rise in 7 days</option><option value="down7">Biggest drop in 7 days</option><option value="up3">Biggest rise in 3 days</option><option value="vol">Volume</option></select></label>
+      </div>
+    </div>
+    <div class="scroll"><table id="xtab"><thead><tr>
+      <th>Item</th><th>Category</th><th class="n">Price now</th><th class="n">In 3 days</th><th class="n">In 7 days</th><th class="n">Price in 7 days</th><th class="n" title="Median change over the same 7 league days in past leagues">Past leagues did</th><th class="n">Volume</th>
+    </tr></thead><tbody></tbody></table></div>
+    <button class="more" id="xmore" hidden>Show more</button>
+    <p class="note" id="xnote"></p>
   </section>
 
   <section class="panel" id="timing">
@@ -317,9 +340,14 @@ function build(){
     if(!routes.length)continue;
     routes.sort((x,y)=>y.edge-x.edge);
     // The Flips table shows the best route; My Budget tries them all at the real pair rates.
-    flips.push({...routes[0],routes,name:it.name,cat:it.cat,img:it.img});
+    const p=window.poe2ML?.chance(routes[0],it,past,M)??null;    // ml.js: chance the best route still pays next update
+    flips.push({...routes[0],routes,name:it.name,cat:it.cat,img:it.img,p});
   }
 }
+
+// ml.js reads the same prices, and asks for a rebuild when its models arrive.
+function shareData(){window.poe2Data={D,SNAPS};document.dispatchEvent(new Event('poe2-built'))}
+window.poe2Rebuild=()=>{if(D){build();header();drawFlips()}};
 
 function header(){
   const t=new Date(D.t);
@@ -327,6 +355,7 @@ function header(){
   tick();
   const top=[...flips].filter(f=>f.liq>=50&&f.edge<=0.6&&f.held).sort((a,c)=>c.edge-a.edge)[0];
   const stat=(label,val)=>`<div class="stat"><span class="l">${esc(label)}</span><b>${val}</b></div>`;
+  shareData();
   $('stats').innerHTML=[
     top?stat('Best flip',`${icon(top.img,top.name)}<span class="up">${pct(top.edge)}</span>`):'',
     stat('Divine price',`1 ${cur('divine')} = ${fmt(R.exalted)} ${cur('exalted')}`),
@@ -337,12 +366,12 @@ function header(){
 
 // Gold for one buy order plus one sell order: you pay gold for what you receive.
 const flipGold=f=>{const gi=goldOf(f.name),gc=goldOf(CUR[f.s.id].n)||0;return goldFmt((gi?f.b.buy.y*gi:0)+f.s.sell.x*gc)+(gi?'':' + ?')};
-const heldTxt=f=>f.streak>1?`${f.streak} updates in a row`:'New this update';
+const heldTxt=f=>f.streak>1?`${f.streak} updates`:'New';
 const rateCell=(x,a,y,b)=>`<span class="rate">${x} ${a}<span class="eq">→</span>${y} ${b}</span>`;
 
 function drawFlips(){
   const q=$('q').value.trim().toLowerCase(),cat=$('cat').value,minv=+$('minv').value||0,k=$('rank').value,held=$('held').value;
-  const rows=flips.filter(f=>(!q||f.name.toLowerCase().includes(q))&&(!cat||f.cat===cat)&&f.liq>=minv&&f.edge<=0.6&&f.streak>=(+held||1)).sort((a,c)=>c[k]-a[k]);
+  const rows=flips.filter(f=>(!q||f.name.toLowerCase().includes(q))&&(!cat||f.cat===cat)&&f.liq>=minv&&f.edge<=0.6&&f.streak>=(+held||1)).sort((a,c)=>(c[k]??-1)-(a[k]??-1)||c.edge-a.edge);
   $('ftab').tBodies[0].innerHTML=rows.slice(0,fShown).map(f=>`<tr>
     <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}</span></div></td>
     <td>${rateCell(f.b.buy.x,cur(f.b.id),f.b.buy.y,icon(f.img,f.name))}</td>
@@ -351,7 +380,8 @@ function drawFlips(){
     <td class="n ${f.raw>0?'m':'down'}">${pct(f.raw)}</td>
     <td class="n">${flipGold(f)}</td>
     <td class="n">${fmt(f.liq)} ${cur('divine')}</td>
-    <td class="m">${heldTxt(f)}</td></tr>`).join('')||'<tr><td colspan="8" class="m">No flips match these filters.</td></tr>';
+    <td class="n ${f.p==null?'m':f.p>=0.6?'up':f.p<0.4?'down':''}">${f.p==null?'-':Math.round(f.p*100)+'%'}</td>
+    <td class="m">${heldTxt(f)}</td></tr>`).join('')||'<tr><td colspan="9" class="m">No flips match these filters.</td></tr>';
   $('fcount').textContent=`${rows.length} flips`;
   $('fmore').hidden=rows.length<=fShown;
 }
@@ -435,7 +465,7 @@ function plan(){
   const shown=rows.filter(r=>(r.goldKnown||maxG===Infinity)&&r.gold<=maxG&&r.profit>=minP&&(!hideUnk||r.goldKnown))
     .sort((a,b)=>(k==='gold'||k==='eff')&&a.goldKnown!==b.goldKnown?b.goldKnown-a.goldKnown:k==='gold'?a.gold-b.gold:b[k]-a[k]);
   $('ptab').tBodies[0].innerHTML=shown.slice(0,15).map(r=>{const f=r.f;return `<tr>
-    <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}<br><span class="sub">${heldTxt(f)}</span></span></div></td>
+    <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}<br><span class="sub">${f.streak>1?`Held ${f.streak} updates in a row`:'New this update'}</span></span></div></td>
     <td><ol class="steps">${r.steps.map(st=>`<li>${st.t}<br><span class="sub">Ratio to enter: ${st.r} · gold ${st.unk||st.mine?`<input class="gfee" type="number" min="0" step="1" placeholder="fee?" title="Gold per item, as the exchange shows it in game. Clear it to remove your fee." data-n="${esc(st.nm)}"${st.mine?` value="${MYGOLD[st.nm]}"`:''}> per item${st.mine?` (${goldFmt(st.g)})`:''}`:goldFmt(st.g)}${st.left>0?` · ${st.left} left over`:''}${st.keep>0?` · ${num(st.keep)} ${esc(CUR[st.ks].n)} kept`:''}</span></li>`).join('')}</ol></td>
     <td class="n">${goldFmt(r.gold)}${r.goldKnown?'':' + ?'}</td>
     <td class="n up">+${fmt(r.profit)} ${cur('divine')}</td>
@@ -568,5 +598,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 </script>
 <script src="investments.js?v=10" defer></script>
 <script src="timing.js?v=2" defer></script>
+<script src="ml-features.js?v=1" defer></script>
+<script src="ml.js?v=2" defer></script>
 </body>
 </html>
