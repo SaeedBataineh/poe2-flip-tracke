@@ -59,6 +59,11 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px}
 #ptab td.n{white-space:nowrap}
 .steps{margin:0;padding-left:18px;display:grid;gap:6px}
 .pf{display:flex;flex-wrap:wrap;gap:8px;align-items:end;padding:0 18px 10px}
+.slide{padding:0 18px 12px;display:grid;gap:4px}
+.slrow{display:flex;align-items:center;gap:10px}
+.slrow input{flex:1;min-height:0;padding:0;accent-color:var(--blue)}
+.sday{font-size:14px}
+.sday b{color:var(--blue);font-weight:600}
 @media(max-width:700px){nav .crumb{display:none}td,th{padding:7px 10px}.stat{min-width:0;flex:1}}
 </style>
 </head>
@@ -126,12 +131,17 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px}
         <input id="iq" type="search" placeholder="Search items" aria-label="Search items">
         <label>Category<select id="icat"><option value="">All</option></select></label>
         <label>Min volume (div/day)<input id="iminv" type="number" min="0" step="1" value="5"></label>
-        <label>Rank by<select id="ih"><option value="g7">Change in 7 days</option><option value="g14" selected>Change in 14 days</option><option value="g30">Change in 30 days</option><option value="peak">Best peak in 30 days</option></select></label>
+        <label>Rank by<select id="ih"><option value="chg">Change by sell day</option><option value="peak">Best peak before sell day</option></select></label>
         <label>Show<select id="isame"><option value="">All items</option><option value="1">Same trend so far</option></select></label>
       </div>
     </div>
+    <div class="slide">
+      <label for="iday">Sell on league day</label>
+      <div class="slrow"><span class="m" id="imin"></span><input id="iday" type="range" min="1" max="2" value="1"><span class="m" id="imax"></span></div>
+      <div class="sday" id="ilbl"></div>
+    </div>
     <div class="scroll"><table id="itab"><thead><tr>
-      <th>Item</th><th>Category</th><th class="n">Price now</th><th class="n" data-h="g7">+7d</th><th class="n" data-h="g14">+14d</th><th class="n" data-h="g30">+30d</th><th class="n" data-h="peak">Peak (sell day)</th><th class="n" id="itarget">Price in 14d</th><th class="n" title="Last league over the 7 days before this day / this league's last 7 days">Last 7d: then / now</th><th class="n" title="Last league's volume on this league day, div/day">Volume then</th>
+      <th>Item</th><th>Category</th><th class="n">Price now</th><th class="n" data-h="chg" id="ichg">Change</th><th class="n" id="itarget">Price then</th><th class="n" data-h="peak">Peak before then</th><th class="n" title="Last league over the 7 days before today's league day / this league's last 7 days">Last 7d: then / now</th><th class="n" title="Last league's volume on today's league day, div/day">Volume then</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="imore" hidden>Show more</button>
     <p class="note" id="inote"></p>
@@ -392,6 +402,6 @@ setInterval(check,60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 }
 </script>
-<script src="investments.js?v=3" defer></script>
+<script src="investments.js?v=4" defer></script>
 </body>
 </html>
