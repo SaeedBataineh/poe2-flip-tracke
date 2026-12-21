@@ -68,6 +68,11 @@ for (const [t, markets] of digests) {
   const exDiv = rate(pair(EX, DIV), EX, DIV), chDiv = rate(pair(CHAOS, DIV), CHAOS, DIV);
   const inDiv = { [DIV]: 1, [EX]: exDiv, [CHAOS]: chDiv };
   const acc = new Map();
+  // Exalted and Chaos themselves, priced in Divine on their Divine markets.
+  for (const [cur, name] of [[EX, 'Exalted Orb'], [CHAOS, 'Chaos Orb']]) {
+    const m = pair(cur, DIV);
+    if (inDiv[cur] && m) acc.set(name, { pv: inDiv[cur] * m.volume_traded[DIV], w: m.volume_traded[DIV] });
+  }
   for (const m of markets) {
     const [a, b] = m.market_pair;
     const cur = inDiv[b] != null && !(a in inDiv) ? b : inDiv[a] != null && !(b in inDiv) ? a : null;
