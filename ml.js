@@ -72,17 +72,21 @@ function build(){
   const prev=S[0];
   if(prev){
     const hrs=Math.max(1,(Date.parse(D.t)-Date.parse(prev.t))/H);
+    // Volume now vs each item's usual daily volume, divided by the same ratio for the typical item, so a busy
+    // hour for the whole market (or a difference in how poe.ninja counts volume) doesn't flag everything.
+    const pv=c=>(c.ps||[]).reduce((t,p)=>t+(p[2]||0),0);
+    const ratios=[...now.values()].map(c=>{const u=ML.alerts?.vol?.[c.name];return c.vol>=20&&u>0?pv(c)/u:null}).filter(x=>x!=null).sort((a,b)=>a-b);
+    const market=ratios.length>=20?ratios[ratios.length>>1]:1;
     const before=new Map(prev.i.map(([name,ps])=>[name,Object.fromEntries(ps.map(([k,r,v])=>[k,r]))]));
     for(const c of now.values()){
       if(!(c.vol>=20))continue;
       const main=[...(c.ps||[])].sort((a,b)=>(b[2]||0)-(a[2]||0))[0];
       const was=before.get(c.name)?.[main?.[0]];
       const usual=ML.alerts?.move?.[c.name],uvol=ML.alerts?.vol?.[c.name];
-      const pairVol=(c.ps||[]).reduce((t,p)=>t+(p[2]||0),0);   // same measure as the daily baseline: all pairs together
       const move=main&&was>0&&main[1]>0?Math.log(main[1]/was):null;
       // Divine-priced pairs give "Divine per item"; Exalted/Chaos the same in that currency. Either way, up = dearer.
       const z=move!=null&&usual!=null?Math.abs(move)/Math.max(usual*Math.sqrt(hrs),0.004):null;
-      const vr=uvol>0?pairVol/uvol:null;
+      const vr=uvol>0?pv(c)/uvol/market:null;
       const priceFlag=z!=null&&z>=5&&Math.abs(move)>=0.05;
       const volFlag=vr!=null&&vr>=3&&c.vol>=50;
       if(!priceFlag&&!volFlag)continue;
@@ -102,7 +106,7 @@ function drawAlerts(){
     <td class="n ${r.priceFlag?'':'m'}">${r.z!=null?r.z.toFixed(1)+'×':'-'}</td>
     <td class="n ${r.volFlag?'':'m'}">${r.vr!=null?r.vr.toFixed(1)+'×':'-'}</td>
     <td class="n">${fmt(r.vol)}</td>
-    <td class="m">${[r.priceFlag?`${r.move>0?'Jumped':'Dropped'} ${pct(Math.abs(r.move)).slice(1)} since the last update, ${r.z.toFixed(0)}× its usual move`:'',r.volFlag?`trading ${r.vr.toFixed(1)}× its usual daily volume`:''].filter(Boolean).join('; ')}</td></tr>`).join('')
+    <td class="m">${[r.priceFlag?`${r.move>0?'Jumped':'Dropped'} ${pct(Math.abs(r.move)).slice(1)} since the last update, ${r.z.toFixed(0)}× its usual move`:'',r.volFlag?`trading ${r.vr.toFixed(1)}× its usual volume`:''].filter(Boolean).join('; ')}</td></tr>`).join('')
     ||`<tr><td colspan="7" class="m">${S.length?'Nothing unusual in the latest update.':'Waiting for a second update to compare with.'}</td></tr>`;
   $('acount').textContent=al.length?`${al.length} item${al.length===1?'':'s'} moving unusually in the latest update`:'Checks every poe.ninja update against each item\'s usual hourly move and daily volume';
 }
