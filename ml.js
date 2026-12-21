@@ -106,7 +106,7 @@ function drawAlerts(){
     <td class="n ${r.priceFlag?'':'m'}">${r.z!=null?r.z.toFixed(1)+'×':'-'}</td>
     <td class="n ${r.volFlag?'':'m'}">${r.vr!=null?r.vr.toFixed(1)+'×':'-'}</td>
     <td class="n">${fmt(r.vol)}</td>
-    <td class="m">${[r.priceFlag?`${r.move>0?'Jumped':'Dropped'} ${pct(Math.abs(r.move)).slice(1)} since the last update, ${r.z.toFixed(0)}× its usual move`:'',r.volFlag?`trading ${r.vr.toFixed(1)}× its usual volume`:''].filter(Boolean).join('; ')}</td></tr>`).join('')
+    <td class="m" style="white-space:normal;min-width:180px">${[r.priceFlag?`${r.move>0?'Jumped':'Dropped'} ${pct(Math.abs(r.move)).slice(1)} since the last update, ${r.z.toFixed(0)}× its usual move`:'',r.volFlag?`trading ${r.vr.toFixed(1)}× its usual volume`:''].filter(Boolean).join('; ')}</td></tr>`).join('')
     ||`<tr><td colspan="7" class="m">${S.length?'Nothing unusual in the latest update.':'Waiting for a second update to compare with.'}</td></tr>`;
   $('acount').textContent=al.length?`${al.length} item${al.length===1?'':'s'} moving unusually in the latest update`:'Checks every poe.ninja update against each item\'s usual hourly move and daily volume';
 }
