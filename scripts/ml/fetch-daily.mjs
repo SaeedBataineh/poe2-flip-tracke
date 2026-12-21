@@ -12,6 +12,8 @@ const LEAGUE = process.env.LEAGUE || 'Conquerors of Wraeclast';
 const START = process.env.LEAGUE_START || '2026-12-11';
 const PAST = (process.env.PAST_LEAGUES || 'Forbidden Rites,Runes of Aldur,Fate of the Vaal,Rise of the Abyssal').split(',').map(s => s.trim());
 const MAX_DAYS = 120;
+// Launch days where poe.ninja's history starts late (same as scripts/fetch-past-leagues.mjs); day 1 is launch day.
+const LAUNCH = { 'Rise of the Abyssal': '2025-08-29' };
 const TYPES = ['Currency', 'Fragments', 'Abyss', 'UncutGems', 'LineageSupportGems', 'Essences', 'SoulCores',
   'Idols', 'Runes', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium', 'Forgemarks'];
 const DIR = new URL('../../ml-cache/', import.meta.url);
@@ -40,7 +42,7 @@ cache.raw ||= {};
 // Raw history per league: {name: {cat, pairs:{divine|exalted|chaos: [[dateMs, rate, volDiv]]}}}
 async function pull(league, current) {
   const out = {};
-  const base = current ? '/economy/exchange/history' : '/economy/exchange/history';
+  const base = '/economy/exchange/history';
   for (const type of TYPES) {
     const ov = await get(`${base}/overview?league=${q(league)}&type=${type}`);
     await sleep(400);
@@ -59,13 +61,14 @@ async function pull(league, current) {
   return out;
 }
 
-for (const name of PAST) {
+const OFFLINE = process.env.OFFLINE === '1'; // rebuild from the cache only (development)
+for (const name of OFFLINE ? [] : PAST) {
   if (cache.raw[name] && Object.keys(cache.raw[name]).length >= 20) continue;
   const r = await pull(name, false);
   console.log(`${name}: ${Object.keys(r).length} items`);
   if (Object.keys(r).length >= 20) cache.raw[name] = r;
 }
-const cur = await pull(LEAGUE, true);
+const cur = OFFLINE ? cache.raw[LEAGUE] : await pull(LEAGUE, true);
 console.log(`${LEAGUE}: ${Object.keys(cur).length} items`);
 if (Object.keys(cur).length < 20) throw new Error('No history for the current league; keeping the old cache');
 cache.raw[LEAGUE] = cur;
@@ -73,7 +76,8 @@ cache.raw[LEAGUE] = cur;
 // League days: each league's day 1 is the first day poe.ninja has data, and it lasts until the next one starts.
 const firstDay = raw => { let f = Infinity; for (const it of Object.values(raw)) for (const s of Object.values(it.pairs)) for (const h of s) f = Math.min(f, h[0]); return f; };
 const names = [...PAST.filter(n => cache.raw[n]), LEAGUE];
-const lg = names.map(name => ({ name, first: name === LEAGUE ? Math.min(Date.parse(START + 'T00:00:00Z'), firstDay(cache.raw[name])) : firstDay(cache.raw[name]), current: name === LEAGUE }));
+const lg = names.map(name => ({ name, current: name === LEAGUE,
+  first: name === LEAGUE ? Date.parse(START + 'T00:00:00Z') : LAUNCH[name] ? Date.parse(LAUNCH[name] + 'T00:00:00Z') : firstDay(cache.raw[name]) }));
 const order = [...lg].sort((a, b) => a.first - b.first);
 order.forEach((l, k) => {
   const end = k + 1 < order.length ? order[k + 1].first : Date.now();

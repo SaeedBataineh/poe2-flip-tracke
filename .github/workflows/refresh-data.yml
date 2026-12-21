@@ -29,6 +29,19 @@ jobs:
       - name: Watch poe.ninja and publish new prices
         id: watch
         run: node scripts/watch.mjs
+      # GitHub's scheduler doesn't fire on this repo, so the watcher also starts the daily model retrain.
+      # Never blocks the chain: a failure here is ignored.
+      - name: Start the daily prediction retrain if it is due
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh api "repos/${{ github.repository }}/actions/workflows/ml.yml/runs?per_page=1" --jq '.workflow_runs[0].created_at // "1970-01-01T00:00:00Z"')
+          age=$(( $(date +%s) - $(date -d "$last" +%s) ))
+          echo "Last prediction run: $last ($((age/3600))h ago)"
+          if [ "$age" -gt 79200 ]; then gh api -X POST "repos/${{ github.repository }}/actions/workflows/ml.yml/dispatches" -f ref=main; fi
       - name: Start the next watcher
         if: ${{ !cancelled() }}
         env:
