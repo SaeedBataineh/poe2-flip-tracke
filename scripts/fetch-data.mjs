@@ -2,7 +2,7 @@
 // in the compact format index.html reads:
 // {t, league, r:{exalted,chaos}, i:[[name, category, valueInDivine, volumeDivPerDay, change7d%, [[d|e|c, rate, pairVolume, yesterdayRate], ...], iconPath], ...]}
 // Run with Node 20+: node scripts/fetch-data.mjs
-import { writeFile } from 'node:fs/promises';
+import { writeFile, readFile } from 'node:fs/promises';
 
 const BASE = 'https://poe.ninja/poe2/api/economy';
 const LEAGUE = process.env.LEAGUE || 'Conquerors of Wraeclast';
@@ -54,6 +54,63 @@ for (const type of TYPES) {
 }
 if (!rates || rows.length < 50) throw new Error(`Only ${rows.length} items fetched; keeping the old data.json`);
 
+// Keep the last 3 earlier updates (rates and volumes only) so the page can tell whether a flip held up.
+const SNAP = new URL('../snapshots.json', import.meta.url);
+try {
+  const old = JSON.parse(await readFile(OUT, 'utf8'));
+  let snaps = [];
+  try { snaps = JSON.parse(await readFile(SNAP, 'utf8')); } catch {}
+  if (old.t && old.h !== process.env.SRC_HASH && !snaps.some(x => x.t === old.t)) {
+    snaps = [{ t: old.t, i: old.i.map(r => [r[0], r[5].map(p => [p[0], p[1], p[2]])]) }, ...snaps].slice(0, 3);
+    await writeFile(SNAP, JSON.stringify(snaps));
+  }
+} catch (e) { console.log(`No snapshot kept: ${e.message}`); }
+
+// Hourly low/high ratios per pair from GGG's public exchange history (one digest per finished hour).
+// Item ids are game paths; names come from Path of Building's CurrencyNames table, or failing that
+// from the item's icon file name, which usually matches the end of its game path.
+let spreads = [];
+try { spreads = await gggSpreads(rows); console.log(`${spreads[1]?.length || 0} spreads from GGG`); }
+catch (e) { console.log(`No GGG spreads: ${e.message}`); }
+
 const body = rows.map(r => JSON.stringify(r)).join(',\n');
-await writeFile(OUT, `{"t":${JSON.stringify(new Date().toISOString())},${process.env.SRC_HASH ? `"h":${JSON.stringify(process.env.SRC_HASH)},` : ''}"league":${JSON.stringify(LEAGUE)},"r":${JSON.stringify({ exalted: rates.exalted, chaos: rates.chaos })},"i":[\n${body}\n]}\n`);
+await writeFile(OUT, `{"t":${JSON.stringify(new Date().toISOString())},${process.env.SRC_HASH ? `"h":${JSON.stringify(process.env.SRC_HASH)},` : ''}"league":${JSON.stringify(LEAGUE)},"r":${JSON.stringify({ exalted: rates.exalted, chaos: rates.chaos })},"s":${JSON.stringify(spreads)},"i":[\n${body}\n]}\n`);
 console.log(`Wrote ${rows.length} items for ${LEAGUE}`);
+
+async function gggSpreads(rows) {
+  const names = JSON.parse(await readFile(new URL('./currency-names.json', import.meta.url), 'utf8'));
+  const tracked = new Set(rows.map(r => r[0]));
+  const byIcon = {};
+  for (const r of rows) if (r[6]) byIcon[r[6].split('/').pop().replace(/\.\w+$/, '').toLowerCase()] = r[0];
+  const nameOf = id => (tracked.has(names[id]) ? names[id] : null) || byIcon[id.split('/').pop().toLowerCase()] || null;
+  const CORE = { 'Divine Orb': 'd', 'Exalted Orb': 'e', 'Chaos Orb': 'c' };
+  const hour = Math.floor(Date.now() / 3600e3) * 3600;
+  for (let back = 1; back <= 3; back++) {
+    const ts = hour - back * 3600;
+    const res = await fetch(`https://web.poecdn.com/api/currency-exchange/poe2/${ts}`, {
+      headers: { 'User-Agent': 'poe2-flip-tracker/1.0 (GitHub Action)' }, signal: AbortSignal.timeout(60e3) });
+    if (!res.ok) continue;
+    const mk = (await res.json()).markets.filter(m => m.league === LEAGUE);
+    if (!mk.length) continue;
+    const out = [];
+    for (const m of mk) {
+      const [a, b] = m.market_pair, na = nameOf(a), nb = nameOf(b);
+      if (!na || !nb) continue;
+      // Keep pairs of an item against Divine, Exalted or Chaos, priced as currency per item.
+      // Between two of those, the more valuable one is the item (Divine in Chaos, Chaos in Exalted).
+      const RANK = { e: 1, c: 2, d: 3 };
+      let item, cur, ia, ic;
+      if (CORE[na] && CORE[nb]) [item, cur, ia, ic] = RANK[CORE[na]] > RANK[CORE[nb]] ? [na, CORE[nb], a, b] : [nb, CORE[na], b, a];
+      else if (CORE[nb]) [item, cur, ia, ic] = [na, CORE[nb], a, b];
+      else if (CORE[na]) [item, cur, ia, ic] = [nb, CORE[na], b, a];
+      else continue;
+      const p = k => (m[k][ia] > 0 && m[k][ic] > 0 ? m[k][ic] / m[k][ia] : null);
+      const xs = [p('lowest_ratio'), p('highest_ratio')].filter(x => x);
+      const vi = m.volume_traded[ia], vc = m.volume_traded[ic];
+      if (xs.length < 2 || !vi || !vc) continue;
+      out.push([item, cur, r4(Math.min(...xs)), r4(Math.max(...xs)), vi, vc]);
+    }
+    return [ts, out];
+  }
+  return [];
+}
