@@ -78,7 +78,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px}
 <nav>
   <a class="brand" href="#"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencymodvalues.webp" alt="">PoE2 Flip Tracker</a>
   <span class="crumb">Conquerors of Wraeclast / Currency Exchange</span>
-  <div class="links"><a href="#plan" class="on">My Budget</a><a href="#flips">Flips</a><a href="#invest">Investments</a><a href="#timing">Best Hours</a><a href="#prices">Prices</a></div>
+  <div class="links"><a href="#plan" class="on">My Budget</a><a href="#flips">Flips</a><a href="#more">Loops &amp; Spreads</a><a href="#invest">Investments</a><a href="#timing">Best Hours</a><a href="#prices">Prices</a></div>
 </nav>
 <main>
   <section class="panel head">
@@ -121,14 +121,32 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px}
         <label>Category<select id="cat"><option value="">All</option></select></label>
         <label>Min volume (div/day)<input id="minv" type="number" min="0" step="10" value="20"></label>
         <label>Sort by<select id="rank"><option value="edge">Profit</option><option value="raw">Profit at Div/Ex rate</option><option value="liq">Volume</option></select></label>
-        <label>Show<select id="held"><option value="">All flips</option><option value="1">Held since yesterday</option></select></label>
+        <label>Show<select id="held"><option value="">All flips</option><option value="2">Held 2+ updates in a row</option><option value="3">Held 3+ updates in a row</option></select></label>
       </div>
     </div>
     <div class="scroll"><table id="ftab"><thead><tr>
-      <th>Item</th><th>Buy</th><th>Sell</th><th class="n">Profit</th><th class="n">At Div/Ex rate</th><th class="n">Volume</th><th>Since yesterday</th>
+      <th>Item</th><th>Buy</th><th>Sell</th><th class="n">Profit</th><th class="n">At Div/Ex rate</th><th class="n">Volume</th><th>Held</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="fmore" hidden>Show more</button>
     <p class="note" id="fnote"></p>
+  </section>
+
+  <section class="panel" id="more">
+    <div class="bar"><div><h2>Currency Loops</h2><div class="sub">Go around Divine, Exalted and Chaos and end with more than you started with</div></div></div>
+    <div class="scroll"><table id="ltab"><thead><tr>
+      <th>Loop</th><th>Steps for 10 Divine</th><th class="n">Gold cost</th><th class="n">Profit</th><th class="n">Profit %</th>
+    </tr></thead><tbody></tbody></table></div>
+    <p class="note">Uses the current pair rates on poe.ninja, which are averages for the hour. Your orders may fill a little better or worse. Each loop only pays off if all three orders fill near these ratios.</p>
+    <div class="bar" style="margin-top:22px"><div><h2>Spread Trades</h2><div class="sub" id="scount"></div></div>
+      <div class="filters">
+        <label>Min traded per hour (div)<input id="smin" type="number" min="0" step="1" value="5"></label>
+        <label>Min spread<select id="ssp"><option value="0.05">5%</option><option value="0.1" selected>10%</option><option value="0.2">20%</option></select></label>
+      </div></div>
+    <div class="scroll"><table id="stab"><thead><tr>
+      <th>Item</th><th>Post a buy at</th><th>Post a sell at</th><th class="n">Spread</th><th class="n">Gold per lot</th><th class="n">Traded last hour</th>
+    </tr></thead><tbody></tbody></table></div>
+    <button class="more" id="smore" hidden>Show more</button>
+    <p class="note">From GGG's own exchange history: the lowest and highest ratio each pair actually traded at during the last full hour. Post a buy order at the low and a sell order at the high on the same pair, and wait for both to fill. A spread can come from one odd trade, so prefer pairs that trade a lot. Ratios are rounded against you, and gold counts what you receive on both orders.</p>
   </section>
 
   <section class="panel" id="invest">
@@ -207,7 +225,7 @@ const icon=(path,alt,cls='s')=>path?`<img class="${cls}" src="${esc(IMG+path)}" 
 const cur=id=>icon(CUR[id].i,CUR[id].n);
 const median=a=>{a=[...a].sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:null};
 
-let D,items=[],flips=[],mkt=[],R,M,M1,fShown=PAGE,mShown=PAGE,sortK='vol',sortDir=-1;
+let SNAPS=[],D,items=[],flips=[],mkt=[],R,M,M1,fShown=PAGE,mShown=PAGE,sortK='vol',sortDir=-1;
 
 // The exchange only takes whole numbers on both sides. Find the smallest whole-number order
 // close to the market rate, rounding against you: pay more when buying, receive less when selling.
@@ -243,11 +261,11 @@ function lot(r,side){
 }
 
 // What 1 Divine is worth inside item trades: median of (Exalted price / Divine price) across liquid items.
-function implied(field){
+function implied(field,list=items){
   const out={divine:1};
   for(const k of ['exalted','chaos']){
     const xs=[];
-    for(const it of items){
+    for(const it of list){
       const g=Object.fromEntries(it.pairs.map(p=>[p.id,p]));
       if(g.divine&&g[k]&&Math.min(g.divine.vol,g[k].vol)>=20&&g.divine[field]&&g[k][field])xs.push(g[k][field]/g.divine[field]);
     }
@@ -260,6 +278,9 @@ function build(){
   items=D.i.map(([name,cat,value,vol,chg,ps,img])=>({name,cat,value,vol,chg,img,
     pairs:(ps||[]).map(([k,rate,v,h1])=>({id:KEY[k],rate,vol:v,h1}))}));
   R={divine:1,...D.r};M=implied('rate');M1=implied('h1');
+  // Earlier poe.ninja updates (newest first), to see whether a flip held up over several updates.
+  const past=SNAPS.map(sn=>{const its=sn.i.map(([name,ps])=>({name,pairs:ps.map(([k,rate,v])=>({id:KEY[k],rate,vol:v}))}));
+    return {M:implied('rate',its),by:Object.fromEntries(its.map(it=>[it.name,Object.fromEntries(it.pairs.map(p=>[p.id,p.rate]))]))}});
   flips=[];mkt=[];
   for(const it of items){
     mkt.push({name:it.name,cat:it.cat,img:it.img,div:it.value,ex:it.value*R.exalted,chaos:it.value*R.chaos,vol:it.vol,chg:it.chg});
@@ -275,8 +296,14 @@ function build(){
     }
     if(!best||best.edge<=0)continue;
     const {b,s}=best;
-    const held=!!(b.h1&&s.h1&&M1.exalted&&(s.h1/M1[s.id])/(b.h1/M1[b.id])-1>0.02);
-    flips.push({...best,name:it.name,cat:it.cat,img:it.img,held,liq:Math.min(b.vol,s.vol)});
+    let streak=1;                                      // how many updates in a row this exact route was profitable
+    for(const sn of past){
+      const g=sn.by[it.name];if(!g||!g[b.id]||!g[s.id]||!sn.M.exalted||!sn.M.chaos)break;
+      const bl=L(b)(g[b.id],'buy'),sl=L(s)(g[s.id],'sell');
+      if(!bl||!sl||(sl.eff/sn.M[s.id])/(bl.eff/sn.M[b.id])-1<=0)break;
+      streak++;
+    }
+    flips.push({...best,name:it.name,cat:it.cat,img:it.img,streak,held:streak>=2,liq:Math.min(b.vol,s.vol)});
   }
 }
 
@@ -294,11 +321,12 @@ function header(){
   $('fnote').textContent=`Profit compares what you pay and receive after rounding to whole numbers, using the rate item trades put on a Divine (about ${fmt(M.exalted)} Exalted). The Divine/Exalted pair itself trades at ${fmt(R.exalted)}, which is why "At Div/Ex rate" differs. Prices are poe.ninja daily averages, not the live order book, and gold fees are not included. Check the ratio in game and start with a small batch.`;
 }
 
+const heldTxt=f=>f.streak>1?`${f.streak} updates in a row`:'New this update';
 const rateCell=(x,a,y,b)=>`<span class="rate">${x} ${a}<span class="eq">→</span>${y} ${b}</span>`;
 
 function drawFlips(){
   const q=$('q').value.trim().toLowerCase(),cat=$('cat').value,minv=+$('minv').value||0,k=$('rank').value,held=$('held').value;
-  const rows=flips.filter(f=>(!q||f.name.toLowerCase().includes(q))&&(!cat||f.cat===cat)&&f.liq>=minv&&f.edge<=0.6&&(!held||f.held)).sort((a,c)=>c[k]-a[k]);
+  const rows=flips.filter(f=>(!q||f.name.toLowerCase().includes(q))&&(!cat||f.cat===cat)&&f.liq>=minv&&f.edge<=0.6&&f.streak>=(+held||1)).sort((a,c)=>c[k]-a[k]);
   $('ftab').tBodies[0].innerHTML=rows.slice(0,fShown).map(f=>`<tr>
     <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}</span></div></td>
     <td>${rateCell(f.b.buy.x,cur(f.b.id),f.b.buy.y,icon(f.img,f.name))}</td>
@@ -306,7 +334,7 @@ function drawFlips(){
     <td class="n up">${pct(f.edge)}</td>
     <td class="n ${f.raw>0?'m':'down'}">${pct(f.raw)}</td>
     <td class="n">${fmt(f.liq)} ${cur('divine')}</td>
-    <td class="m">${f.held?'Yes':'No'}</td></tr>`).join('')||'<tr><td colspan="7" class="m">No flips match these filters.</td></tr>';
+    <td class="m">${heldTxt(f)}</td></tr>`).join('')||'<tr><td colspan="7" class="m">No flips match these filters.</td></tr>';
   $('fcount').textContent=`${rows.length} flips`;
   $('fmore').hidden=rows.length<=fShown;
 }
@@ -386,7 +414,7 @@ function plan(){
   const shown=rows.filter(r=>r.gold<=maxG&&r.profit>=minP&&(!hideUnk||r.goldKnown))
     .sort((a,b)=>k==='gold'?a.gold-b.gold:k==='eff'&&a.goldKnown!==b.goldKnown?b.goldKnown-a.goldKnown:b[k]-a[k]);
   $('ptab').tBodies[0].innerHTML=shown.slice(0,15).map(r=>{const f=r.f;return `<tr>
-    <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}</span></div></td>
+    <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}<br><span class="sub">${heldTxt(f)}</span></span></div></td>
     <td><ol class="steps">${r.steps.map(st=>`<li>${st.t}<br><span class="sub">Ratio to enter: ${st.r} · gold ${st.unk?`<input class="gfee" type="number" min="0" step="1" placeholder="fee?" title="Gold per item, as the exchange shows it in game" data-n="${esc(st.nm)}"> per item`:goldFmt(st.g)}${st.left>0?` · ${st.left} left over`:''}${st.keep>0?` · ${num(st.keep)} ${esc(CUR[st.ks].n)} kept`:''}</span></li>`).join('')}</ol></td>
     <td class="n">${goldFmt(r.gold)}${r.goldKnown?'':' + ?'}</td>
     <td class="n up">+${fmt(r.profit)} ${cur('divine')}</td>
@@ -406,15 +434,71 @@ $('ptab').addEventListener('change',e=>{          // a gold fee typed in for an 
   if(!(v>0))return;MYGOLD[el.dataset.n]=v;try{localStorage.setItem('poe2-gold',JSON.stringify(MYGOLD))}catch(err){}plan();
 });
 document.querySelectorAll('#ptab th[data-p]').forEach(th=>th.addEventListener('click',()=>{$('psort').value=th.dataset.p;plan()}));
+// Currency loops: Divine -> X -> Y -> Divine with whole-number orders at the current pair rates.
+function drawLoops(){
+  const row=n=>items.find(i=>i.name===n),NM={divine:'Divine Orb',exalted:'Exalted Orb',chaos:'Chaos Orb'};
+  const P=(from,to)=>row(NM[to])?.pairs.find(p=>p.id===from)?.rate;   // price of `to` in `from`
+  const out=[];
+  for(const path of [['divine','exalted','chaos','divine'],['divine','chaos','exalted','divine']]){
+    const W={divine:10,exalted:0,chaos:0},steps=[];let gold=0,ok=true;
+    for(let i=0;i<3;i++){
+      const a=path[i],b=path[i+1],r=P(a,b),L=r&&divLot(r,'buy');
+      const n=L?Math.floor(W[a]/L.x):0;if(n<1){ok=false;break}
+      W[a]-=n*L.x;W[b]+=n*L.y;const g=n*L.y*(goldOf(NM[b])||0);gold+=g;
+      steps.push(`Pay <b>${num(n*L.x)}</b> ${cur(a)} for <b>${num(n*L.y)}</b> ${cur(b)}<br><span class="sub">Ratio to enter: ${L.x} ${cur(a)} : ${L.y} ${cur(b)} · gold ${goldFmt(g)}</span>`);
+    }
+    if(!ok)continue;
+    const profit=val(W)-10;
+    out.push({path,steps,gold,profit});
+  }
+  $('ltab').tBodies[0].innerHTML=out.sort((a,b)=>b.profit-a.profit).map(l=>`<tr>
+    <td>${l.path.map(c=>cur(c)).join(' → ')}</td>
+    <td><ol class="steps">${l.steps.map(x=>`<li>${x}</li>`).join('')}</ol></td>
+    <td class="n">${goldFmt(l.gold)}</td>
+    <td class="n ${l.profit>0?'up':'down'}">${l.profit>0?'+':''}${fmt(l.profit)} ${cur('divine')}</td>
+    <td class="n ${l.profit>0?'up':'down'}">${pct(l.profit/10)}</td></tr>`).join('')||'<tr><td colspan="5" class="m">No loop data right now.</td></tr>';
+}
+
+// Spread trades: buy at the hour's low and sell at the hour's high on the same pair (GGG's hourly history).
+let sShown=PAGE;
+function drawSpreads(){
+  const [ts,list]=Array.isArray(D.s)?D.s:[0,[]],C={d:'divine',e:'exalted',c:'chaos'};
+  const meta=Object.fromEntries(items.map(i=>[i.name,i])),minV=+$('smin').value||0,minS=+$('ssp').value||0;
+  const rows=[];
+  for(const [name,k,lo,hi,vi,vc] of list||[]){
+    const c=C[k],it=meta[name];if(!it)continue;
+    const L=UNIT.has(it.cat)?unitLot:c==='exalted'?lot:divLot,b=L(lo,'buy'),sl=L(hi,'sell');
+    if(!b||!sl)continue;
+    const spread=sl.eff/b.eff-1,traded=vc/R[c];
+    if(spread<minS||traded<minV)continue;
+    const gi=goldOf(name),g=(gi?b.y*gi:0)+sl.x*(goldOf(CUR[c].n)||0);
+    rows.push({name,img:it.img,c,b,sl,spread,traded,g,gk:!!gi,vi});
+  }
+  rows.sort((a,b)=>b.spread-a.spread);
+  $('stab').tBodies[0].innerHTML=rows.slice(0,sShown).map(r=>`<tr>
+    <td><div class="it">${icon(r.img,r.name,'i')}<span>${esc(r.name)}</span></div></td>
+    <td>${rateCell(r.b.x,cur(r.c),r.b.y,icon(r.img,r.name))}</td>
+    <td>${rateCell(r.sl.y,icon(r.img,r.name),r.sl.x,cur(r.c))}</td>
+    <td class="n up">${pct(r.spread)}</td>
+    <td class="n">${goldFmt(r.g)}${r.gk?'':' + ?'}</td>
+    <td class="n">${num(r.vi)} ${icon(r.img,r.name)} · ${fmt(r.traded)} ${cur('divine')}</td></tr>`).join('')||'<tr><td colspan="6" class="m">No spreads match. GGG\'s hourly data may not have loaded yet.</td></tr>';
+  const h=ts?new Date(ts*1e3):null;
+  $('scount').textContent=h?`${rows.length} pairs · hour starting ${h.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`:'Waiting for GGG\'s hourly data';
+  $('smore').hidden=rows.length<=sShown;
+}
+for(const i of ['smin','ssp'])$(i).addEventListener('input',()=>{sShown=PAGE;drawSpreads()});
+$('smore').addEventListener('click',()=>{sShown+=PAGE;drawSpreads()});
+
 for(const i of ['q2','cat2'])$(i).addEventListener('input',()=>{mShown=PAGE;drawMkt()});
 $('fmore').addEventListener('click',()=>{fShown+=PAGE;drawFlips()});
 $('mmore').addEventListener('click',()=>{mShown+=PAGE;drawMkt()});
 document.querySelectorAll('#mtab th').forEach(th=>th.addEventListener('click',()=>{const k=th.dataset.k;sortDir=k===sortK?-sortDir:(k==='name'||k==='cat'?1:-1);sortK=k;drawMkt()}));
 document.querySelectorAll('nav .links a').forEach(a=>a.addEventListener('click',()=>{document.querySelectorAll('nav .links a').forEach(x=>x.classList.toggle('on',x===a))}));
 
-fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(d=>{D=d;build();fillCats();header();
+const loadSnaps=()=>fetch('snapshots.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(x=>{SNAPS=Array.isArray(x)?x:[]}).catch(()=>{});
+loadSnaps().then(()=>fetch('data.json',{cache:'no-cache'})).then(r=>r.json()).then(d=>{D=d;build();fillCats();header();
     try{const w=JSON.parse(localStorage.getItem('poe2-wallet')||'{}');if(w.divine)$('wd').value=w.divine;if(w.exalted)$('we').value=w.exalted;if(w.chaos)$('wc').value=w.chaos;if(w.share)$('share').value=w.share}catch(e){}
-    plan();drawFlips();drawMkt()})
+    plan();drawFlips();drawMkt();drawLoops();drawSpreads()})
   .catch(()=>{$('updated').textContent='Could not load price data.'});
 
 // Live refresh clock. A GitHub Action watches poe.ninja every 90 seconds and publishes new prices
@@ -436,7 +520,7 @@ async function check(){
   if(!D||checking)return;
   checking=true;
   try{const d=await (await fetch('data.json?'+Date.now(),{cache:'no-store'})).json();lastCheck=Date.now();
-    if(d.t&&d.t!==D.t){D=d;build();header();plan();drawFlips();drawMkt();flash=Date.now()+60e3}
+    if(d.t&&d.t!==D.t){await loadSnaps();D=d;build();header();plan();drawFlips();drawMkt();drawLoops();drawSpreads();flash=Date.now()+60e3}
   }catch(e){}
   checking=false;tick();
 }

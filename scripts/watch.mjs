@@ -35,7 +35,7 @@ while (Date.now() < stop) {
     else {
       console.log(`${when} new prices on poe.ninja (${had} -> ${h}), publishing`);
       execSync('node scripts/fetch-data.mjs', { stdio: 'inherit', timeout: 10 * 60e3, env: { ...process.env, SRC_HASH: h } });
-      sh('git add data.json');
+      sh('git add data.json snapshots.json 2>/dev/null || git add data.json');
       sh('git commit -q -m "Refresh prices"');
       let pushed = false;
       for (let i = 0; i < 4 && !pushed; i++) {
