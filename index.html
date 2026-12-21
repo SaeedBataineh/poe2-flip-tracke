@@ -102,7 +102,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
         <label for="wd"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencymodvalues.webp" alt="Divine Orb" title="Divine Orb"><input id="wd" type="number" min="0" step="1" placeholder="0" aria-label="Divine Orbs"></label>
         <label for="we"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencyaddmodtorare.webp" alt="Exalted Orb" title="Exalted Orb"><input id="we" type="number" min="0" step="1" placeholder="0" aria-label="Exalted Orbs"></label>
         <label for="wc"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencyrerollrare.webp" alt="Chaos Orb" title="Chaos Orb"><input id="wc" type="number" min="0" step="1" placeholder="0" aria-label="Chaos Orbs"></label>
-        <label>Max share of daily volume<select id="share"><option value="0.05">5%</option><option value="0.1" selected>10%</option><option value="0.25">25%</option></select></label>
+        <label title="Each order is capped at this share of the item's hourly volume (poe.ninja's 6-hour average)">Max share of hourly volume<select id="share"><option value="0.05">5%</option><option value="0.1" selected>10%</option><option value="0.25">25%</option></select></label>
       </div>
     </div>
     <div class="note tot" id="ptot"></div>
@@ -115,7 +115,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
     <div class="scroll"><table id="ptab"><thead><tr>
       <th>Item</th><th>Steps</th><th class="n" data-p="gold">Gold cost</th><th class="n" data-p="profit">Profit</th><th class="n" data-p="eff">Profit per 100k gold</th><th class="n" data-p="pct">Profit %</th>
     </tr></thead><tbody></tbody></table></div>
-    <p class="note">Gold: the exchange charges gold for each item you receive, taken from the game's own files (Divine 800, Chaos 160, Exalted 120 and so on). A few new league items aren't in those files yet. For those, a box appears in the Buy step: type the gold per item that the exchange shows you in game, and it is saved in this browser. Until you do, that part of the fee is not counted and those rows sort after fully known ones when you sort by best profit for the gold. Each row is a separate plan that uses up to your whole budget, so pick one or split your currency across a few. Swaps between Divine, Exalted and Chaos are real steps with their own ratio and gold, and profit is what you end up with in Divine compared with what you started with, at the current exchange rates. Order sizes are capped at the share of daily volume you pick, so your orders can realistically fill.</p>
+    <p class="note">Gold: the exchange charges gold for each item you receive, taken from the game's own files (Divine 800, Chaos 160, Exalted 120 and so on). A few new league items aren't in those files yet. For those, a box appears in the Buy step: type the gold per item that the exchange shows you in game, and it is saved in this browser. Until you do, that part of the fee is not counted and those rows sort after fully known ones when you sort by best profit for the gold. Each row is a separate plan that uses up to your whole budget, so pick one or split your currency across a few. Swaps between Divine, Exalted and Chaos are real steps with their own ratio and gold, and profit is what you end up with in Divine compared with what you started with, at the current exchange rates. Order sizes are capped at the share you pick of the item's hourly volume (poe.ninja's average over the last 6 hours), so your orders can realistically fill.</p>
   </section>
 
   <section class="panel" id="flips">
@@ -124,13 +124,13 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       <div class="filters">
         <input id="q" type="search" placeholder="Search items" aria-label="Search items">
         <label>Category<select id="cat"><option value="">All</option></select></label>
-        <label>Min volume (div/day)<input id="minv" type="number" min="0" step="10" value="20"></label>
+        <label>Min volume (div/hour, 6h avg)<input id="minv" type="number" min="0" step="10" value="20"></label>
         <label>Sort by<select id="rank"><option value="edge">Profit</option><option value="raw">Profit at Div/Ex rate</option><option value="liq">Volume</option><option value="p">Most likely to hold</option></select></label>
         <label>Show<select id="held"><option value="">All flips</option><option value="2">Held 2+ updates in a row</option><option value="3">Held 3+ updates in a row</option></select></label>
       </div>
     </div>
     <div class="scroll"><table id="ftab"><thead><tr>
-      <th>Item</th><th>Buy</th><th>Sell</th><th class="n">Profit</th><th class="n">At Div/Ex rate</th><th class="n">Gold per lot</th><th class="n">Volume</th><th class="n" title="Chance this flip still pays at the next poe.ninja update (a prediction)">Next hour</th><th title="How many poe.ninja updates in a row this flip has paid">Held</th>
+      <th>Item</th><th>Buy</th><th>Sell</th><th class="n">Profit</th><th class="n">At Div/Ex rate</th><th class="n">Gold per lot</th><th class="n" title="poe.ninja volume: Divine traded per hour, averaged over the last 6 hours">Volume /h</th><th class="n" title="Chance this flip still pays at the next poe.ninja update (a prediction)">Next hour</th><th title="How many poe.ninja updates in a row this flip has paid">Held</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="fmore" hidden>Show more</button>
     <p class="note" id="fnote"></p>
@@ -161,7 +161,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       <div class="filters">
         <input id="iq" type="search" placeholder="Search items" aria-label="Search items">
         <label>Category<select id="icat"><option value="">All</option></select></label>
-        <label>Min volume now (div/day)<input id="iminv" type="number" min="0" step="1" value="5"></label>
+        <label>Min volume now (div/hour, 6h avg)<input id="iminv" type="number" min="0" step="1" value="5"></label>
         <label>Show<select id="ih"><option value="rec">Recommended (rose every league)</option><option value="typ">Typical change</option><option value="rose">Rose in most leagues</option><option value="profit">Most profit for my budget</option></select></label>
         <label>Trend<select id="isame"><option value="">Any</option><option value="1">Same trend so far</option></select></label>
       </div>
@@ -180,7 +180,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
   <section class="panel" id="predict">
     <div class="bar"><div><h2>Unusual Moves</h2><div class="sub" id="acount">Loading predictions…</div></div></div>
     <div class="scroll"><table id="atab"><thead><tr>
-      <th>Item</th><th class="n">Price</th><th class="n">Since last update</th><th class="n" title="This move compared with the item's usual move between updates over the last 7 days">vs usual move</th><th class="n" title="Volume now compared with the item's usual volume over the last 7 days, allowing for how busy the whole market is">vs usual volume</th><th class="n">Volume</th><th>What happened</th>
+      <th>Item</th><th class="n">Price</th><th class="n">Since last update</th><th class="n" title="This move compared with the item's usual move between updates over the last 7 days">vs usual move</th><th class="n" title="Volume now compared with the item's usual volume over the last 7 days, allowing for how busy the whole market is">vs usual volume</th><th class="n" title="poe.ninja volume: Divine traded per hour, averaged over the last 6 hours">Volume /h</th><th>What happened</th>
     </tr></thead><tbody></tbody></table></div>
     <p class="note">Flags items whose price moved at least 5 times more than it usually does between poe.ninja updates (and at least 5%), or that trade at least 3 times their usual volume (compared with how busy the whole market is right now). Spikes like these often come before a bigger move or point to a mispriced item, but they can also reverse within the hour. Usual moves are learned each day from the last 7 days of GGG's hourly exchange history.</p>
     <div class="bar" style="margin-top:12px">
@@ -188,12 +188,12 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       <div class="filters">
         <input id="xq" type="search" placeholder="Search items" aria-label="Search items">
         <label>Category<select id="xcat"><option value="">All</option></select></label>
-        <label>Min volume (div/day)<input id="xminv" type="number" min="0" step="10" value="20"></label>
+        <label>Min volume (div/hour, 6h avg)<input id="xminv" type="number" min="0" step="10" value="20"></label>
         <label>Sort by<select id="xsort"><option value="up7">Biggest rise in 7 days</option><option value="down7">Biggest drop in 7 days</option><option value="up3">Biggest rise in 3 days</option><option value="vol">Volume</option></select></label>
       </div>
     </div>
     <div class="scroll"><table id="xtab"><thead><tr>
-      <th>Item</th><th>Category</th><th class="n">Price now</th><th class="n">In 3 days</th><th class="n">In 7 days</th><th class="n">Price in 7 days</th><th class="n" title="Median change over the same 7 league days in past leagues">Past leagues did</th><th class="n">Volume</th>
+      <th>Item</th><th>Category</th><th class="n">Price now</th><th class="n">In 3 days</th><th class="n">In 7 days</th><th class="n">Price in 7 days</th><th class="n" title="Median change over the same 7 league days in past leagues">Past leagues did</th><th class="n" title="poe.ninja volume: Divine traded per hour, averaged over the last 6 hours">Volume /h</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="xmore" hidden>Show more</button>
     <p class="note" id="xnote"></p>
@@ -204,13 +204,13 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       <div><h2>Best Time of Day</h2><div class="sub" id="tcount">Loading hourly trades…</div></div>
       <div class="filters">
         <input id="tq" type="search" placeholder="Search items" aria-label="Search items">
-        <label>Min volume (div/day)<input id="tminv" type="number" min="0" step="10" value="100"></label>
+        <label>Min volume (div/hour, 6h avg)<input id="tminv" type="number" min="0" step="10" value="100"></label>
         <label>Sort by<select id="tsort"><option value="swing">Biggest daily swing</option><option value="vol">Volume</option></select></label>
       </div>
     </div>
     <div class="act" id="tact"></div>
     <div class="scroll"><table id="ttab"><thead><tr>
-      <th>Item</th><th class="n">Cheapest (buy)</th><th class="n">Dearest (sell)</th><th class="n">Swing</th><th>Each hour <span class="m">(green cheaper, red dearer)</span></th><th class="n" title="Fewest days of data behind any one hour">Days</th><th class="n" title="This league, from poe.ninja">Volume (div/day)</th>
+      <th>Item</th><th class="n">Cheapest (buy)</th><th class="n">Dearest (sell)</th><th class="n">Swing</th><th>Each hour <span class="m">(green cheaper, red dearer)</span></th><th class="n" title="Fewest days of data behind any one hour">Days</th><th class="n" title="poe.ninja volume: Divine traded per hour, averaged over the last 6 hours">Volume /h</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="tmore" hidden>Show more</button>
     <p class="note">From GGG's own hourly Currency Exchange records for this league: each hour's price is what was actually paid in trades that hour, compared with the item's average over the 24 hours around it, so the league's overall rise or fall doesn't count. Each % is the usual gap at that hour. Hours are in your browser's time zone; the outlined cell is now. Updated once a day. Small swings (a few %) are within normal noise, and the gold fee can eat them, so this works best on high-volume items with a swing of 5% or more.</p>
@@ -225,7 +225,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       </div>
     </div>
     <div class="scroll"><table id="mtab"><thead><tr>
-      <th data-k="name">Item</th><th data-k="cat">Category</th><th class="n" data-k="div">Divine</th><th class="n" data-k="ex">Exalted</th><th class="n" data-k="chaos">Chaos</th><th class="n" data-k="vol">Volume</th><th class="n" data-k="chg">7d</th>
+      <th data-k="name">Item</th><th data-k="cat">Category</th><th class="n" data-k="div">Divine</th><th class="n" data-k="ex">Exalted</th><th class="n" data-k="chaos">Chaos</th><th class="n" data-k="vol" title="poe.ninja volume: Divine traded per hour, averaged over the last 6 hours">Volume /h</th><th class="n" data-k="chg">7d</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="mmore" hidden>Show more</button>
     <p class="note">Prices from <a href="https://poe.ninja/poe2/economy">poe.ninja</a>, refreshed every hour. Exalted and Chaos columns use the Divine/Exalted and Divine/Chaos exchange rates. Not affiliated with Grinding Gear Games.</p>
@@ -245,7 +245,7 @@ const goldOf=n=>GOLD[n]??MYGOLD[n];
 window.poe2GoldOf=goldOf; // used by investments.js
 const goldFmt=g=>g>=1e6?(g/1e6).toFixed(g>=1e7?0:1)+'M':g>=1e3?(g/1e3).toFixed(g>=1e4?0:1)+'k':String(Math.round(g));
 const PAGE=50;
-const MINLEG=3;   // a pair needs at least this much trade a day (in Divine) to be used as a buy or sell leg
+const MINLEG=3;   // a pair needs at least this much trade an hour (in Divine, poe.ninja's 6-hour average) to be used as a buy or sell leg
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=x=>x==null||!isFinite(x)?'-':x>=1000?Math.round(x).toLocaleString():x>=100?x.toFixed(0):x>=10?x.toFixed(1):x>=1?x.toFixed(2):x>=0.01?x.toFixed(3):x.toPrecision(2);
@@ -470,7 +470,7 @@ function plan(){
     <td class="n">${goldFmt(r.gold)}${r.goldKnown?'':' + ?'}</td>
     <td class="n up">+${fmt(r.profit)} ${cur('divine')}</td>
     <td class="n">${r.goldKnown?'':'≤ '}${fmt(r.eff)} ${cur('divine')}</td>
-    <td class="n up">${pct(r.pct)}</td></tr>`}).join('')||'<tr><td colspan="6" class="m">No flips match. Try a larger budget, a larger share of daily volume, or looser filters.</td></tr>';
+    <td class="n up">${pct(r.pct)}</td></tr>`}).join('')||'<tr><td colspan="6" class="m">No flips match. Try a larger budget, a larger share of hourly volume, or looser filters.</td></tr>';
 }
 
 function fillCats(){                                  // rebuilt on each refresh so new categories show up
@@ -596,9 +596,9 @@ setInterval(check,60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 }
 </script>
-<script src="investments.js?v=10" defer></script>
+<script src="investments.js?v=11" defer></script>
 <script src="timing.js?v=2" defer></script>
 <script src="ml-features.js?v=1" defer></script>
-<script src="ml.js?v=3" defer></script>
+<script src="ml.js?v=4" defer></script>
 </body>
 </html>
