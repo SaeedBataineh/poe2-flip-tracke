@@ -66,5 +66,10 @@ jobs:
           git add ml.json
           git diff --cached --quiet && exit 0
           git commit -q -m "Update predictions"
-          for i in 1 2 3 4; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin HEAD:"$GITHUB_REF_NAME" && exit 0; sleep $((i*5)); done
+          # Only this job writes ml.json, so if it changed meanwhile, this run's version wins.
+          for i in 1 2 3 4; do
+            if git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME"; then git push -q origin HEAD:"$GITHUB_REF_NAME" && exit 0
+            else git rebase --abort 2>/dev/null || true; fi
+            sleep $((i*5))
+          done
           exit 1
