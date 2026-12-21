@@ -108,7 +108,7 @@ function drawAlerts(){
     <td class="n">${fmt(r.vol)}</td>
     <td class="m" style="white-space:normal;min-width:180px">${[r.priceFlag?`${r.move>0?'Jumped':'Dropped'} ${pct(Math.abs(r.move)).slice(1)} since the last update, ${r.z.toFixed(0)}× its usual move`:'',r.volFlag?`trading ${r.vr.toFixed(1)}× its usual volume`:''].filter(Boolean).join('; ')}</td></tr>`).join('')
     ||`<tr><td colspan="7" class="m">${S.length?'Nothing unusual in the latest update.':'Waiting for a second update to compare with.'}</td></tr>`;
-  $('acount').textContent=al.length?`${al.length} item${al.length===1?'':'s'} moving unusually in the latest update`:'Checks every poe.ninja update against each item\'s usual hourly move and daily volume';
+  $('acount').textContent=al.length?`${al.length} item${al.length===1?'':'s'} moving unusually in the latest update`:'Checks every poe.ninja update against each item\'s usual hourly move and volume';
 }
 
 const rng=f=>f?`<span class="sub">${pct(f.lo,0)} to ${pct(f.hi,0)}</span>`:'';
@@ -135,7 +135,7 @@ function drawForecasts(){
 function forecastNote(){
   const el=$('xnote'),F_=ML?.forecast;if(!el)return;
   if(!F_){el.textContent='Forecasts are not available right now.';return}
-  // Test scores for items trading at least 20 div/day, like the default filter here
+  // Test scores for items trading at least 20 div/hour, like the default filter here
   const L=x=>x?.liquid||x,e=L(F_.eval?.[7]?.last_league),e3=L(F_.eval?.[3]?.last_league),c=L(F_.eval?.[3]?.this_league),lg=F_.eval?.[7]?.last_league?.league;
   const ret=x=>x==null?'-':Math.round(Math.expm1(x)*100)+'%';
   let s=`Machine-learning forecasts (gradient-boosted trees) trained on daily poe.ninja prices from ${esc(F_.leagues.join(', '))} and this league so far. They look at the league day, the recent trend, volume and volatility, how the price compares with past leagues on the same day, and what the item did next in those leagues. The bold number is the most likely change from today's price; the line under it is the range it should land in about 8 times out of 10.`;

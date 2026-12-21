@@ -50,15 +50,15 @@ function build(){
   $('ihead').innerHTML=`<th>Item</th><th class="n" id="itarget">Price now → then</th>`+
     P.leagues.map(l=>`<th class="n lg" title="${esc(l.name)}, from ${esc(l.start)}, ${l.days} days">${esc(l.name)}</th>`).join('')+
     `<th class="n" data-h="typ" title="Middle of the league changes, and how many leagues it rose in">Typical</th>`+
-    `<th class="n" title="Whole items your My Budget buys now, capped at your share of a day's volume">My budget buys</th><th class="n" data-h="profit" id="iworth">Profit</th>`+
-    `<th class="n" title="Typical 7-day move before today's league day in past leagues / this league's last 7 days">Last 7d<br>past / now</th><th class="n" title="This league, div/day">Volume</th>`;
+    `<th class="n" title="Whole items your My Budget buys now, capped at your share of an hour's volume">My budget buys</th><th class="n" data-h="profit" id="iworth">Profit</th>`+
+    `<th class="n" title="Typical 7-day move before today's league day in past leagues / this league's last 7 days">Last 7d<br>past / now</th><th class="n" title="poe.ninja volume this league: Divine traded per hour, averaged over the last 6 hours">Volume /h</th>`;
   document.querySelectorAll('#ihead th[data-h]').forEach(th=>th.addEventListener('click',()=>{$('ih').value=th.dataset.h;shown=PAGE;draw()}));
 }
 
 // The best order your budget can place, by the exchange's whole-number rules (same as Flips):
 // Divine and Chaos orders are "1 for N items" or "N for 1 item", Exalted takes any whole-number ratio,
 // and gems are bought one copy per order. Each currency only spends what you hold of it,
-// and you buy at most your chosen share of a day's volume.
+// and you buy at most your chosen share of an hour's volume (poe.ninja's 6-hour average).
 const KEY={d:'divine',e:'exalted',c:'chaos'};
 function order(r,W,typ){
   const Lt=window.poe2Lots,R={divine:1,...(now?.r||{})};
@@ -67,7 +67,7 @@ function order(r,W,typ){
   for(const [k,rate,pv] of r.ps){
     const cur=KEY[k];
     if(!cur||!(rate>0)||(pv||0)<Lt.MINLEG||!(W[cur]>0))continue;
-    const maxItems=W.share*pv/r.now;             // your share of this pair's own daily volume, not the item's total
+    const maxItems=W.share*pv/r.now;             // your share of this pair's own hourly volume, not the item's total
     const L=(Lt.UNIT.has(r.cat)?Lt.unitLot:cur==='exalted'?Lt.lot:Lt.divLot)(rate,'buy');
     if(!L)continue;
     const n=Math.floor(Math.min(W[cur]/L.x,maxItems/L.y));
@@ -86,7 +86,7 @@ function rowsFor(t){
     const chg=r.series.map((s,k)=>{const p=at(s,t);return p&&r.then[k]?p/r.then[k]-1:null});
     const got=chg.filter(x=>x!=null);
     const up=got.filter(x=>x>0).length;
-    // How many you can buy now with your budget: whole items, at most your share of a day's volume.
+    // How many you can buy now with your budget: whole items, at most your share of an hour's volume.
     const W=wallet(),typ=median(got);
     const o=order(r,W,typ),qty=o?o.qty:0;
     const cost=o?o.cost:0,worth=typ!=null&&o?qty*r.now*(1+typ):null,g=window.poe2GoldOf?.(r.name);
@@ -112,7 +112,7 @@ function draw(){
   $('ilbl').innerHTML=`<b>Day ${target}</b> · ${md(dateOf(target))} · ${n} day${n===1?'':'s'} from now (today is day ${day})`;
   $('itarget').innerHTML=`Price now<br>→ day ${target}`;$('iworth').innerHTML=`Profit<br>by day ${target}`;
   const W=wallet();
-  $('ibudget').innerHTML=W.div>0?`Your budget: <b>${fmt(W.div)}</b> ${div()} (from My Budget), buying at most ${Math.round(W.share*100)}% of an item's daily volume.`:`Enter your currency in <a href="#plan">My Budget</a> to see how many you can buy and the profit.`;
+  $('ibudget').innerHTML=W.div>0?`Your budget: <b>${fmt(W.div)}</b> ${div()} (from My Budget), buying at most ${Math.round(W.share*100)}% of an item's hourly volume.`:`Enter your currency in <a href="#plan">My Budget</a> to see how many you can buy and the profit.`;
   $('itab').tBodies[0].innerHTML=list.slice(0,shown).map(r=>`<tr>
     <td><div class="it">${icon(r.img,r.name,'i')}<span>${esc(r.name)}</span></div></td>
     <td class="n"><span class="rate">${fmt(r.now)} ${div()}</span><br><span class="sub">→ ${r.typ!=null?fmt(r.now*(1+r.typ)):'-'}</span></td>
@@ -126,7 +126,7 @@ function draw(){
   $('imore').hidden=list.length<=shown;
   const ls=P.leagues.map(l=>`${esc(l.name)} (${l.days} days from ${md(new Date(l.start+'T00:00:00Z'))})`).join(', ');
   $('inote').innerHTML=`These are <b>not predictions</b>. Each league column is how the item's Divine price moved in that league from league day ${day} to day ${target}. `+
-    `"Typical" is the middle of those, "rose X of Y" counts the leagues where it went up, and the arrow under today's price applies the typical change to it. "My budget buys" is the best order your My Budget currency can place: whole numbers only, Divine and Chaos as 1 for N or N for 1, any ratio for Exalted, one gem per order, spending only the currency you hold of that kind and not more than your chosen share of a day's volume. The order line is the ratio to enter and how many times, and "Profit" is what that stack gains (and is worth) if the typical change holds, before gold fees. `+
+    `"Typical" is the middle of those, "rose X of Y" counts the leagues where it went up, and the arrow under today's price applies the typical change to it. "My budget buys" is the best order your My Budget currency can place: whole numbers only, Divine and Chaos as 1 for N or N for 1, any ratio for Exalted, one gem per order, spending only the currency you hold of that kind and not more than your chosen share of an hour's volume. The order line is the ratio to enter and how many times, and "Profit" is what that stack gains (and is worth) if the typical change holds, before gold fees. `+
     `"Recommended" keeps items that rose in every league with data (at least 2) and ranks them by their worst league after putting items seen in more leagues first, so one lucky league can't carry an item. `+
     `Leagues with data: ${ls}. poe.ninja has no exchange history for 0.1 and 0.2. A dash means the item didn't exist or barely traded then. `+
     `Prices are 3-day medians around each day. ${esc(P.league)} is the 1.0 launch with new items, more players and other drop rates, so patterns can break. Buy in small batches.`;
