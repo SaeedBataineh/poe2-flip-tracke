@@ -104,10 +104,11 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
         <label for="wd"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencymodvalues.webp" alt="Divine Orb" title="Divine Orb"><input id="wd" type="number" min="0" step="1" placeholder="0" aria-label="Divine Orbs"></label>
         <label for="we"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencyaddmodtorare.webp" alt="Exalted Orb" title="Exalted Orb"><input id="we" type="number" min="0" step="1" placeholder="0" aria-label="Exalted Orbs"></label>
         <label for="wc"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencyrerollrare.webp" alt="Chaos Orb" title="Chaos Orb"><input id="wc" type="number" min="0" step="1" placeholder="0" aria-label="Chaos Orbs"></label>
-        <label title="Each order is capped at this share of the item's hourly volume (poe.ninja's 6-hour average)">Max share of hourly volume<select id="share"><option value="0.05">5%</option><option value="0.1" selected>10%</option><option value="0.25">25%</option></select></label>
+        <label title="Each plan buys and sells at most this share of what actually traded on those pairs in the last hour">Max share of hourly volume<select id="share"><option value="0.05">5%</option><option value="0.1" selected>10%</option><option value="0.25">25%</option></select></label>
       </div>
     </div>
     <div class="note tot" id="ptot"></div>
+    <div class="note tot" id="pplan"></div>
     <div class="pf">
       <label>Max gold cost<input id="pgold" type="number" min="0" step="10000" placeholder="Any"></label>
       <label>Min profit (div)<input id="pmin" type="number" min="0" step="0.1" placeholder="Any"></label>
@@ -358,7 +359,7 @@ function build(){
         streak++;
       }
       if(STK&&STK.t===D.t)streak=Math.max(streak,STK.r[`${it.name}|${b.id}|${s.id}`]||0);   // running count, no upper limit
-      routes.push({b:bC,s:sC,edge:edgeC,edgeNinja:edge,check,raw:(sC.sell.eff/R[s.id])/(bC.buy.eff/R[b.id])-1,streak,held:streak>=2,liq:Math.min(b.vol,s.vol)});
+      routes.push({b:bC,s:sC,gb,gs,edge:edgeC,edgeNinja:edge,check,raw:(sC.sell.eff/R[s.id])/(bC.buy.eff/R[b.id])-1,streak,held:streak>=2,liq:Math.min(b.vol,s.vol)});
     }
     if(!routes.length)continue;
     routes.sort((x,y)=>y.edge-x.edge);
@@ -438,7 +439,10 @@ function simulate(f,w,share){
   const W={...w},steps=[],c=f.b.id,s=f.s.id,gi=goldOf(f.name);
   let gold=0;
   const itemDiv=f.b.buy.eff/R[c];
-  const maxOrders=Math.floor(Math.floor(share*f.liq/itemDiv)/f.b.buy.y);
+  // How much the market can take at these prices: your share of what actually traded on each pair last hour
+  // (GGG's record). Without that record, fall back to half your share of poe.ninja's volume.
+  let cap=f.check==='ok'?Math.min(share*f.gb.vi,share*f.gs.vi):share/2*f.liq/itemDiv,capBy=f.check==='ok'?'market':'volume';
+  const maxOrders=Math.floor(Math.floor(cap)/f.b.buy.y);
   if(maxOrders<1)return null;
   const want=maxOrders*f.b.buy.x;
   const swap=(from,to,need)=>{                        // swap `from` into `to` until `need` more `to` is covered
@@ -456,10 +460,10 @@ function simulate(f,w,share){
   orders=Math.ceil(sells*f.s.sell.y/f.b.buy.y);       // don't buy more than whole sell orders can move
   const start=val(w);
   const spend=orders*f.b.buy.x,bought=orders*f.b.buy.y,sold=sells*f.s.sell.y,get=sells*f.s.sell.x;
-  W[c]-=spend;W[s]+=get;
+  W[c]-=spend;const Wleft={...W};W[s]+=get;
   const gBuy=gi?bought*gi:0,gSell=get*goldOf(CUR[s].n);gold+=gBuy+gSell;
   steps.push({t:`Buy: pay <b>${num(spend)}</b> ${cur(c)} for <b>${num(bought)}</b> ${icon(f.img,f.name)}`,r:`${f.b.buy.x} ${cur(c)} : ${f.b.buy.y} ${icon(f.img,f.name)}`,g:gBuy,unk:!gi,mine:GOLD[f.name]==null&&MYGOLD[f.name]!=null,nm:f.name});
-  steps.push({t:`Sell: <b>${num(sold)}</b> ${icon(f.img,f.name)} for <b>${num(get)}</b> ${cur(s)}`,r:`${f.s.sell.y} ${icon(f.img,f.name)} : ${f.s.sell.x} ${cur(s)}`,g:gSell,left:bought-sold});
+  steps.push({t:`Sell: <b>${num(sold)}</b> ${icon(f.img,f.name)} for <b>${num(get)}</b> ${cur(s)}`,r:`${f.s.sell.y} ${icon(f.img,f.name)} : ${f.s.sell.x} ${cur(s)}`,g:gSell,left:bought-sold,depth:f.check==='ok'?`last hour ${num(f.gb.vi)} bought · ${num(f.gs.vi)} sold on these pairs`:'not checked against last hour'});
   if(s!=='divine'){                                    // swap the proceeds back to Divine
     const L=swapLot(s,'divine'),n=Math.floor(get/L.x);
     if(n>=1){W[s]-=n*L.x;W.divine+=n*L.y;const g=n*L.y*GOLD['Divine Orb'];gold+=g;
@@ -467,7 +471,8 @@ function simulate(f,w,share){
   }
   const end=val(W)+(bought-sold)*itemDiv;              // leftover items valued at what you paid
   const profit=end-start;
-  return {f,steps,gold,goldKnown:!!gi,profit,pct:profit/(spend/R[c]),endDiv:W.divine,eff:profit/Math.max(gold,1)*1e5};
+  const capped=orders>=maxOrders;
+  return {f,steps,gold,goldKnown:!!gi,profit,Wleft,capped,pct:profit/(spend/R[c]),endDiv:W.divine,eff:profit/Math.max(gold,1)*1e5};
 }
 
 function plan(){
@@ -489,9 +494,24 @@ function plan(){
   const maxG=$('pgold').value===''?Infinity:+$('pgold').value,minP=+$('pmin').value||0,hideUnk=$('punk').value,k=$('psort').value;
   const shown=rows.filter(r=>(r.goldKnown||maxG===Infinity)&&r.gold<=maxG&&r.profit>=minP&&(!hideUnk||r.goldKnown))
     .sort((a,b)=>(k==='gold'||k==='eff')&&a.goldKnown!==b.goldKnown?b.goldKnown-a.goldKnown:k==='gold'?a.gold-b.gold:b[k]-a[k]);
+  // Split the budget: take flips in the order shown, each sized to what its market can take, until the money runs out.
+  const Wr={...w},picks=[];
+  // Only flips checked against last hour's trades, and at most 40% of the budget in any one of them.
+  for(const r0 of shown){
+    if(picks.length>=10||val(Wr)<0.5)break;
+    if(r0.f.check!=='ok')continue;
+    const k=Math.min(1,0.4*totDiv/val(Wr)),Wl={divine:Wr.divine*k,exalted:Wr.exalted*k,chaos:Wr.chaos*k};
+    const r=simulate(r0.f,Wl,share);
+    if(!r||r.profit<=0)continue;
+    for(const c of ['divine','exalted','chaos'])Wr[c]-=Wl[c]-r.Wleft[c];
+    picks.push({r,used:val(Wl)-val(r.Wleft)});
+  }
+  const P=picks.reduce((a,p)=>({used:a.used+p.used,profit:a.profit+p.r.profit,gold:a.gold+p.r.gold}),{used:0,profit:0,gold:0});
+  $('pplan').innerHTML=picks.length?`<b>Split:</b> ${picks.map(p=>`${icon(p.r.f.img,p.r.f.name)} ${esc(p.r.f.name)} ${fmt(p.used)} ${cur('divine')}`).join(' · ')}
+    <br>Uses ${fmt(P.used)} of ${fmt(totDiv)} ${cur('divine')} · profit <span class="up">+${fmt(P.profit)}</span> ${cur('divine')} · gold ${goldFmt(P.gold)}${P.used<totDiv-0.5?` · the rest has no checked market deep enough right now`:''}`:'';
   $('ptab').tBodies[0].innerHTML=shown.slice(0,15).map(r=>{const f=r.f;return `<tr>
     <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}<br><span class="sub">${f.streak>1?`Held ${f.streak} updates`:'New'} · ${CHK[f.check]}</span></span></div></td>
-    <td><ol class="steps">${r.steps.map(st=>`<li>${st.t}<br><span class="sub">Ratio ${st.r} · gold ${st.unk||st.mine?`<input class="gfee" type="number" min="0" step="1" placeholder="fee?" title="Gold per item, as the exchange shows it in game. Clear it to remove your fee." data-n="${esc(st.nm)}"${st.mine?` value="${MYGOLD[st.nm]}"`:''}> per item${st.mine?` (${goldFmt(st.g)})`:''}`:goldFmt(st.g)}${st.left>0?` · ${st.left} left over`:''}${st.keep>0?` · ${num(st.keep)} ${esc(CUR[st.ks].n)} kept`:''}</span></li>`).join('')}</ol></td>
+    <td><ol class="steps">${r.steps.map(st=>`<li>${st.t}<br><span class="sub">Ratio ${st.r} · gold ${st.unk||st.mine?`<input class="gfee" type="number" min="0" step="1" placeholder="fee?" title="Gold per item, as the exchange shows it in game. Clear it to remove your fee." data-n="${esc(st.nm)}"${st.mine?` value="${MYGOLD[st.nm]}"`:''}> per item${st.mine?` (${goldFmt(st.g)})`:''}`:goldFmt(st.g)}${st.left>0?` · ${st.left} left over`:''}${st.depth?` · ${st.depth}`:''}${st.keep>0?` · ${num(st.keep)} ${esc(CUR[st.ks].n)} kept`:''}</span></li>`).join('')}</ol></td>
     <td class="n">${goldFmt(r.gold)}${r.goldKnown?'':' + ?'}</td>
     <td class="n up">+${fmt(r.profit)} ${cur('divine')}</td>
     <td class="n">${r.goldKnown?'':'≤ '}${fmt(r.eff)} ${cur('divine')}</td>
