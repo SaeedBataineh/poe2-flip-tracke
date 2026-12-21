@@ -267,6 +267,7 @@ function lot(r,side){
   return best;
 }
 
+window.poe2Lots={divLot,unitLot,lot,UNIT,MINLEG}; // investments.js orders by the same whole-number rules
 // What 1 Divine is worth inside item trades: median of (Exalted price / Divine price) across liquid items.
 function implied(field,list=items){
   const out={divine:1};
@@ -536,7 +537,7 @@ setInterval(check,60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 }
 </script>
-<script src="investments.js?v=7" defer></script>
+<script src="investments.js?v=8" defer></script>
 <script src="timing.js?v=1" defer></script>
 </body>
 </html>
