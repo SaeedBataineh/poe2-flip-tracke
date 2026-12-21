@@ -39,7 +39,7 @@ while (Date.now() < stop) {
       console.log(`${when} new prices on poe.ninja (${had} -> ${h}), publishing`);
       try { execSync('node scripts/fetch-data.mjs', { stdio: 'inherit', timeout: 10 * 60e3, env: { ...process.env, SRC_HASH: h } }); }
       catch (e) { failedHash = h; failedAt = Date.now(); throw e; }   // don't refetch everything every 90 s while poe.ninja struggles
-      sh('git add data.json snapshots.json 2>/dev/null || git add data.json');
+      for (const f of ['data.json', 'snapshots.json', 'streaks.json']) try { execSync(`git add ${f}`); } catch {}
       sh('git commit -q -m "Refresh prices"');
       let pushed = false;
       for (let i = 0; i < 4 && !pushed; i++) {

@@ -258,7 +258,7 @@ const icon=(path,alt,cls='s')=>path?`<img class="${cls}" src="${esc(IMG+path)}" 
 const cur=id=>icon(CUR[id].i,CUR[id].n);
 const median=a=>{a=[...a].sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:null};
 
-let SNAPS=[],D,items=[],flips=[],mkt=[],R,M,M1,fShown=PAGE,mShown=PAGE,sortK='vol',sortDir=-1;
+let SNAPS=[],STK=null,D,items=[],flips=[],mkt=[],R,M,M1,fShown=PAGE,mShown=PAGE,sortK='vol',sortDir=-1;
 
 // The exchange only takes whole numbers on both sides. Find the smallest whole-number order
 // close to the market rate, rounding against you: pay more when buying, receive less when selling.
@@ -338,6 +338,7 @@ function build(){
         if(!bl||!sl||(sl.eff/sn.M[s.id])/(bl.eff/sn.M[b.id])-1<=0)break;
         streak++;
       }
+      if(STK&&STK.t===D.t)streak=Math.max(streak,STK.r[`${it.name}|${b.id}|${s.id}`]||0);   // running count, no upper limit
       routes.push({b,s,edge,raw,streak,held:streak>=2,liq:Math.min(b.vol,s.vol)});
     }
     if(!routes.length)continue;
@@ -552,7 +553,7 @@ $('mmore').addEventListener('click',()=>{mShown+=PAGE;drawMkt()});
 document.querySelectorAll('#mtab th').forEach(th=>th.addEventListener('click',()=>{const k=th.dataset.k;sortDir=k===sortK?-sortDir:(k==='name'||k==='cat'?1:-1);sortK=k;drawMkt()}));
 document.querySelectorAll('nav .links a').forEach(a=>a.addEventListener('click',()=>{document.querySelectorAll('nav .links a').forEach(x=>x.classList.toggle('on',x===a))}));
 
-const loadSnaps=()=>fetch('snapshots.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(x=>{SNAPS=Array.isArray(x)?x:[]}).catch(()=>{});
+const loadSnaps=()=>Promise.all([fetch('snapshots.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(x=>{SNAPS=Array.isArray(x)?x:[]}).catch(()=>{}),fetch('streaks.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>{STK=x&&x.r?x:null}).catch(()=>{})]);
 // First load. If it fails (offline, bad response), the every-minute check retries it.
 const init=()=>loadSnaps().then(()=>fetch('data.json',{cache:'no-cache',signal:AbortSignal.timeout(20e3)})).then(r=>r.json()).then(d=>{D=d;build();fillCats();header();
     try{const w=JSON.parse(localStorage.getItem('poe2-wallet')||'{}');if(w.divine)$('wd').value=w.divine;if(w.exalted)$('we').value=w.exalted;if(w.chaos)$('wc').value=w.chaos;if(w.share)$('share').value=w.share}catch(e){}

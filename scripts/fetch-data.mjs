@@ -3,6 +3,7 @@
 // {t, league, r:{exalted,chaos}, i:[[name, category, valueInDivine, volumeDivPerDay, change7d%, [[d|e|c, rate, pairVolume, yesterdayRate], ...], iconPath], ...]}
 // Run with Node 20+: node scripts/fetch-data.mjs
 import { writeFile, readFile } from 'node:fs/promises';
+import { nextStreaks } from './streaks.mjs';
 
 const BASE = 'https://poe.ninja/poe2/api/economy';
 const LEAGUE = process.env.LEAGUE || 'Conquerors of Wraeclast';
@@ -74,7 +75,13 @@ try { spreads = await gggSpreads(rows); console.log(`${spreads[1]?.length || 0} 
 catch (e) { console.log(`No GGG spreads: ${e.message}`); }
 
 const body = rows.map(r => JSON.stringify(r)).join(',\n');
-await writeFile(OUT, `{"t":${JSON.stringify(new Date().toISOString())},${process.env.SRC_HASH ? `"h":${JSON.stringify(process.env.SRC_HASH)},` : ''}"league":${JSON.stringify(LEAGUE)},"r":${JSON.stringify({ exalted: rates.exalted, chaos: rates.chaos })},"s":${JSON.stringify(spreads)},"i":[\n${body}\n]}\n`);
+const NOW = new Date().toISOString();
+try {   // running held-streak counts per flip route (no upper limit)
+  const SF = new URL('../streaks.json', import.meta.url);
+  let prev = null; try { prev = JSON.parse(await readFile(SF, 'utf8')); } catch {}
+  await writeFile(SF, JSON.stringify(nextStreaks(prev, NOW, rows, {})));
+} catch (e) { console.log(`Streaks not updated: ${e.message}`); }
+await writeFile(OUT, `{"t":${JSON.stringify(NOW)},${process.env.SRC_HASH ? `"h":${JSON.stringify(process.env.SRC_HASH)},` : ''}"league":${JSON.stringify(LEAGUE)},"r":${JSON.stringify({ exalted: rates.exalted, chaos: rates.chaos })},"s":${JSON.stringify(spreads)},"i":[\n${body}\n]}\n`);
 console.log(`Wrote ${rows.length} items for ${LEAGUE}`);
 
 async function gggSpreads(rows) {
