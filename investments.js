@@ -17,6 +17,10 @@ const div=()=>icon(DIV,'Divine Orb');
 const median=a=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y);if(!a.length)return null;const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
 const md=t=>t.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
 
+// Your My Budget currency (same inputs as the planner), valued in Divine at the exchange rates.
+const num=id=>+(document.getElementById(id)?.value)||0;
+const wallet=()=>{const r=now?.r||{};return {div:num('wd')+(r.exalted?num('we')/r.exalted:0)+(r.chaos?num('wc')/r.chaos:0),share:+(document.getElementById('share')?.value)||0.1}};
+const gfmt=g=>g>=1e6?(g/1e6).toFixed(1)+'M':g>=1e3?(g/1e3).toFixed(g>=1e4?0:1)+'k':String(Math.round(g));
 let P,now,base=[],shown=PAGE,day=1,target=null,maxDay=1;
 // Smoothed value around a league day (median of the day before, the day and the day after), so one odd day doesn't decide it.
 const at=(arr,d)=>!arr||d<1||d>arr.length?null:median([arr[d-2],arr[d-1],arr[d]]);
@@ -45,6 +49,7 @@ function build(){
   $('ihead').innerHTML=`<th>Item</th><th class="n">Price now</th>`+
     P.leagues.map(l=>`<th class="n" title="${esc(l.name)}, from ${esc(l.start)}, ${l.days} days">${esc(l.name)}</th>`).join('')+
     `<th class="n" data-h="typ">Typical</th><th class="n" data-h="rose">Rose in</th><th class="n" id="itarget">Price then</th>`+
+    `<th class="n" title="Whole items your My Budget buys now, capped at your share of a day's volume">Buy with my budget</th><th class="n" id="iworth">Worth then</th><th class="n" data-h="profit">Profit</th>`+
     `<th class="n" title="Typical 7-day move before today's league day in past leagues / this league's last 7 days">Last 7d: past / now</th><th class="n" title="This league, div/day">Volume now</th>`;
   document.querySelectorAll('#ihead th[data-h]').forEach(th=>th.addEventListener('click',()=>{$('ih').value=th.dataset.h;shown=PAGE;draw()}));
 }
@@ -54,8 +59,12 @@ function rowsFor(t){
     const chg=r.series.map((s,k)=>{const p=at(s,t);return p&&r.then[k]?p/r.then[k]-1:null});
     const got=chg.filter(x=>x!=null);
     const up=got.filter(x=>x>0).length;
-    return {...r,chg,n:got.length,up,rose:got.length?up/got.length+got.length*1e-3:null,
-      typ:median(got),worst:got.length?Math.min(...got):null,
+    // How many you can buy now with your budget: whole items, at most your share of a day's volume.
+    const W=wallet(),typ=median(got);
+    const qty=r.now>0?Math.floor(Math.min(W.div,W.share*(r.vol||0))/r.now):0;
+    const cost=qty*r.now,worth=typ!=null?cost*(1+typ):null,g=window.poe2GoldOf?.(r.name);
+    return {...r,chg,n:got.length,up,qty,cost,worth,gold:g?qty*g:null,profit:qty>0&&worth!=null?worth-cost:null,rose:got.length?up/got.length+got.length*1e-3:null,
+      typ,worst:got.length?Math.min(...got):null,
       // Recommended: rose in every league with data; more leagues first, then the best worst-case league.
       rec:got.length>=2&&up===got.length?got.length+Math.atan(Math.min(...got))/Math.PI:null};
   });
@@ -70,7 +79,9 @@ function draw(){
     .sort((a,b)=>b[k]-a[k]||(b.typ??-9)-(a.typ??-9));
   const n=target-day;
   $('ilbl').innerHTML=`<b>Day ${target}</b> · ${md(dateOf(target))} · ${n} day${n===1?'':'s'} from now (today is day ${day})`;
-  $('itarget').textContent=`Price on day ${target}`;
+  $('itarget').textContent=`Price on day ${target}`;$('iworth').textContent=`Worth on day ${target}`;
+  const W=wallet();
+  $('ibudget').innerHTML=W.div>0?`Your budget: <b>${fmt(W.div)}</b> ${div()} (from My Budget), buying at most ${Math.round(W.share*100)}% of an item's daily volume.`:`Enter your currency in <a href="#plan">My Budget</a> to see how many you can buy and the profit.`;
   $('itab').tBodies[0].innerHTML=list.slice(0,shown).map(r=>`<tr>
     <td><div class="it">${icon(r.img,r.name,'i')}<span>${esc(r.name)}</span></div></td>
     <td class="n"><span class="rate">${fmt(r.now)} ${div()}</span></td>
@@ -78,13 +89,16 @@ function draw(){
     <td class="n ${cls(r.typ)}"><b>${pct(r.typ)}</b></td>
     <td class="n ${r.n&&r.up===r.n?'up':''}">${r.n?`${r.up} of ${r.n}`:'-'}</td>
     <td class="n"><span class="rate">${r.typ!=null?fmt(r.now*(1+r.typ)):'-'} ${div()}</span></td>
+    <td class="n">${r.qty>0?`<b>${r.qty.toLocaleString()}</b> <span class="m">for</span> ${fmt(r.cost)} ${div()}${r.gold?`<br><span class="sub">gold ${gfmt(r.gold)}</span>`:''}`:'<span class="m">-</span>'}</td>
+    <td class="n">${r.qty>0&&r.worth!=null?`<span class="rate">${fmt(r.worth)} ${div()}</span>`:'-'}</td>
+    <td class="n ${cls(r.profit)}">${r.profit!=null?`${r.profit>0?'+':r.profit<0?'-':''}${fmt(Math.abs(r.profit))} ${div()}`:'-'}</td>
     <td class="n"><span class="${cls(r.past)}">${pct(r.past)}</span> <span class="m">/</span> <span class="${cls(r.nowChg)}">${pct(r.nowChg)}</span></td>
-    <td class="n">${fmt(r.vol)}</td></tr>`).join('')||`<tr><td colspan="${7+P.leagues.length}" class="m">No items match these filters.</td></tr>`;
+    <td class="n">${fmt(r.vol)}</td></tr>`).join('')||`<tr><td colspan="${10+P.leagues.length}" class="m">No items match these filters.</td></tr>`;
   $('icount').textContent=`League day ${day} of ${P.league} · ${list.length} items · patterns from ${P.leagues.length} past leagues`;
   $('imore').hidden=list.length<=shown;
   const ls=P.leagues.map(l=>`${esc(l.name)} (${l.days} days from ${md(new Date(l.start+'T00:00:00Z'))})`).join(', ');
   $('inote').innerHTML=`These are <b>not predictions</b>. Each league column is how the item's Divine price moved in that league from league day ${day} to day ${target}. `+
-    `"Typical" is the middle of those, "Rose in" counts the leagues where it went up, and "Price on day ${target}" applies the typical change to today's price. `+
+    `"Typical" is the middle of those, "Rose in" counts the leagues where it went up, and "Price on day ${target}" applies the typical change to today's price. "Buy with my budget" is how many whole items your My Budget currency buys at today's price (not more than your chosen share of a day's volume), and "Profit" is what that stack gains if the typical change holds, before gold fees. `+
     `"Recommended" keeps items that rose in every league with data (at least 2) and ranks them by their worst league after putting items seen in more leagues first, so one lucky league can't carry an item. `+
     `Leagues with data: ${ls}. poe.ninja has no exchange history for 0.1 and 0.2. A dash means the item didn't exist or barely traded then. `+
     `Prices are 3-day medians around each day. ${esc(P.league)} is the 1.0 launch with new items, more players and other drop rates, so patterns can break. Buy in small batches.`;
@@ -104,6 +118,7 @@ async function load(first){
 
 for(const i of ['iq','icat','iminv','ih','isame','iday'])$(i).addEventListener('input',()=>{shown=PAGE;draw()});
 $('imore').addEventListener('click',()=>{shown+=PAGE;draw()});
+for(const i of ['wd','we','wc','share'])document.getElementById(i)?.addEventListener('input',()=>draw());
 load(true);
 setInterval(()=>load(false),10*60e3);   // pick up new prices and roll over to the next league day
 }

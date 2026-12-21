@@ -156,11 +156,12 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px}
         <input id="iq" type="search" placeholder="Search items" aria-label="Search items">
         <label>Category<select id="icat"><option value="">All</option></select></label>
         <label>Min volume now (div/day)<input id="iminv" type="number" min="0" step="1" value="5"></label>
-        <label>Show<select id="ih"><option value="rec">Recommended (rose every league)</option><option value="typ">Typical change</option><option value="rose">Rose in most leagues</option></select></label>
+        <label>Show<select id="ih"><option value="rec">Recommended (rose every league)</option><option value="typ">Typical change</option><option value="rose">Rose in most leagues</option><option value="profit">Most profit for my budget</option></select></label>
         <label>Trend<select id="isame"><option value="">Any</option><option value="1">Same trend so far</option></select></label>
       </div>
     </div>
     <div class="slide">
+      <div class="tot" id="ibudget"></div>
       <label for="iday">Sell on league day</label>
       <div class="slrow"><span class="m" id="imin"></span><input id="iday" type="range" min="1" max="2" value="1"><span class="m" id="imax"></span></div>
       <div class="sday" id="ilbl"></div>
@@ -213,6 +214,7 @@ const GOLD={"Orb of Augmentation":20,"Greater Orb of Augmentation":60,"Perfect O
 // Fees you typed in for items the game table doesn't list yet (newer league items). Saved in this browser.
 let MYGOLD={};try{MYGOLD=JSON.parse(localStorage.getItem('poe2-gold'))||{}}catch(e){}
 const goldOf=n=>GOLD[n]??MYGOLD[n];
+window.poe2GoldOf=goldOf; // used by investments.js
 const goldFmt=g=>g>=1e6?(g/1e6).toFixed(g>=1e7?0:1)+'M':g>=1e3?(g/1e3).toFixed(g>=1e4?0:1)+'k':String(Math.round(g));
 const PAGE=50;
 const MINLEG=3;   // a pair needs at least this much trade a day (in Divine) to be used as a buy or sell leg
@@ -529,7 +531,7 @@ setInterval(check,60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 }
 </script>
-<script src="investments.js?v=5" defer></script>
+<script src="investments.js?v=6" defer></script>
 <script src="timing.js?v=1" defer></script>
 </body>
 </html>
