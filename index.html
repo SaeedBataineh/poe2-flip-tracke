@@ -173,6 +173,7 @@ let MYGOLD={};try{MYGOLD=JSON.parse(localStorage.getItem('poe2-gold'))||{}}catch
 const goldOf=n=>GOLD[n]??MYGOLD[n];
 const goldFmt=g=>g>=1e6?(g/1e6).toFixed(g>=1e7?0:1)+'M':g>=1e3?(g/1e3).toFixed(g>=1e4?0:1)+'k':String(Math.round(g));
 const PAGE=50;
+const MINLEG=3;   // a pair needs at least this much trade a day (in Divine) to be used as a buy or sell leg
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=x=>x==null||!isFinite(x)?'-':x>=1000?Math.round(x).toLocaleString():x>=100?x.toFixed(0):x>=10?x.toFixed(1):x>=1?x.toFixed(2):x>=0.01?x.toFixed(3):x.toPrecision(2);
@@ -196,6 +197,14 @@ function divLot(r,side){
   let best=null;
   for(const {x,y} of c){const eff=x/y,loss=side==='buy'?eff/r-1:1-eff/r;if(!best||loss<best.loss)best={x,y,eff,loss}}
   return best;
+}
+// Build items (support gems, uncut gems) are bought one copy at a time: nobody wants 2 of the same gem.
+// They trade as 1 item for a whole number of Exalted, Chaos or Divine, never as a bundle.
+const UNIT=new Set(['Lineage Support Gems','Uncut Gems']);
+function unitLot(r,side){
+  const x=side==='buy'?Math.ceil(r-1e-9):Math.floor(r+1e-9);
+  if(x<1)return null;
+  return {x,y:1,eff:x,loss:side==='buy'?x/r-1:1-x/r};
 }
 function lot(r,side){
   let best=null;
@@ -230,7 +239,8 @@ function build(){
   flips=[];mkt=[];
   for(const it of items){
     mkt.push({name:it.name,cat:it.cat,img:it.img,div:it.value,ex:it.value*R.exalted,chaos:it.value*R.chaos,vol:it.vol,chg:it.chg});
-    const ps=it.pairs.filter(p=>p.rate>0).map(p=>({...p,buy:(p.id==='exalted'?lot:divLot)(p.rate,'buy'),sell:(p.id==='exalted'?lot:divLot)(p.rate,'sell')}));
+    const unit=UNIT.has(it.cat),L=p=>unit?unitLot:p.id==='exalted'?lot:divLot;
+    const ps=it.pairs.filter(p=>p.rate>0&&p.vol>=MINLEG).map(p=>({...p,buy:L(p)(p.rate,'buy'),sell:L(p)(p.rate,'sell')}));
     if(ps.length<2)continue;
     let best=null;
     for(const b of ps)for(const s of ps){
