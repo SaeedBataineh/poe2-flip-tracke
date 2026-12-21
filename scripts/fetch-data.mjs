@@ -17,7 +17,7 @@ const r4 = x => (x == null || !isFinite(x) ? null : +(+x).toPrecision(4));
 
 async function get(path) {
   for (let attempt = 1; ; attempt++) {
-    const res = await fetch(BASE + path, { headers: { 'User-Agent': 'poe2-flip-tracker (hourly GitHub Action)', Accept: 'application/json' } });
+    const res = await fetch(BASE + path, { headers: { 'User-Agent': 'poe2-flip-tracker (hourly GitHub Action)', Accept: 'application/json' }, signal: AbortSignal.timeout(30e3) }).catch(e => ({ ok: false, status: e.name }));
     if (res.ok) return res.json();
     if (res.status === 404) return null;
     if (attempt >= 3) throw new Error(`${res.status} for ${path}`);

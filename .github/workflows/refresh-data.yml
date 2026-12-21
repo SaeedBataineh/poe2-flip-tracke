@@ -1,24 +1,26 @@
 name: Refresh prices
 
-# A watcher checks poe.ninja every 90 seconds and publishes new prices within a few minutes of
-# them appearing. Each run watches for 50 minutes; a new run is scheduled every half hour, so a
-# run GitHub skips or delays is covered by the next one.
+# A watcher checks poe.ninja every 90 seconds and publishes new prices within minutes of them
+# appearing. Each run watches for about 2 hours and then starts the next run itself, so the chain
+# keeps going without GitHub's scheduler (which skips runs on this repo). The schedule below is
+# only a backup that restarts the chain if it ever breaks.
 on:
   schedule:
-    - cron: '3,33 * * * *'
+    - cron: '23 */3 * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: refresh-data
-  cancel-in-progress: true   # a newer watcher takes over from the one still running
+  cancel-in-progress: true   # only one watcher at a time; a newer run takes over
 
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 58
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,3 +28,13 @@ jobs:
           node-version: 20
       - name: Watch poe.ninja and publish new prices
         run: node scripts/watch.mjs
+      - name: Start the next watcher
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in 1 2 3 4 5; do
+            gh api -X POST "repos/${{ github.repository }}/actions/workflows/refresh-data.yml/dispatches" -f ref=main && exit 0
+            sleep 30
+          done
+          exit 1
