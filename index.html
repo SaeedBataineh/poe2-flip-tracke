@@ -152,7 +152,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       <th>Item</th><th>Post a buy at</th><th>Post a sell at</th><th class="n">Spread</th><th class="n">Gold per lot</th><th class="n">Traded last hour</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="smore" hidden>Show more</button>
-    <p class="note">From GGG's own exchange history: the lowest and highest ratio each pair actually traded at during the last full hour. Post a buy order at the low and a sell order at the high on the same pair, and wait for both to fill. A spread can come from one odd trade, so prefer pairs that trade a lot. Ratios are rounded against you, and gold counts what you receive on both orders.</p>
+    <p class="note">From GGG's own exchange history: the lowest and highest ratio each pair actually traded at during the last full hour. Post a buy order at the low and a sell order at the high on the same pair, and wait for both to fill. Lows and highs far from poe.ninja's price are left out as one-off trades, and pairs that trade a lot are the safest. Ratios are rounded against you, and gold counts what you receive on both orders.</p>
   </section>
 
   <section class="panel" id="invest">
@@ -519,6 +519,8 @@ function drawSpreads(){
   const rows=[];
   for(const [name,k,lo,hi,vi,vc] of list||[]){
     const c=C[k],it=meta[name];if(!it)continue;
+    // Hourly extremes include one-off bad trades. Only keep lows and highs within 20-25% of poe.ninja's price.
+    const mid=it.pairs.find(p=>p.id===c)?.rate;if(!mid||lo<mid*0.8||hi>mid*1.25)continue;
     const L=UNIT.has(it.cat)?unitLot:c==='exalted'&&!CORE.has(name)?lot:divLot,b=L(lo,'buy'),sl=L(hi,'sell');
     if(!b||!sl)continue;
     const spread=sl.eff/b.eff-1,traded=vc/R[c];
