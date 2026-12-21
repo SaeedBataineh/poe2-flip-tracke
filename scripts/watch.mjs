@@ -27,14 +27,18 @@ async function publishedHash() {
 sh('git config user.name "github-actions[bot]"');
 sh('git config user.email "41898+github-actions[bot]@users.noreply.github.com"');
 const stop = Date.now() + RUN_FOR;
+let failedHash = null, failedAt = 0;
 while (Date.now() < stop) {
   try {
     const h = await sourceHash(), had = await publishedHash();
     const when = new Date().toISOString().slice(11, 19);
     if (h === had) console.log(`${when} no change (${h})`);
+    else if (h === failedHash && Date.now() - failedAt < 15 * 60e3) console.log(`${when} publishing ${h} failed recently, waiting before retrying`);
+    else if (stop - Date.now() < 12 * 60e3) { console.log(`${when} new prices, leaving them to the next watcher`); break; }
     else {
       console.log(`${when} new prices on poe.ninja (${had} -> ${h}), publishing`);
-      execSync('node scripts/fetch-data.mjs', { stdio: 'inherit', timeout: 10 * 60e3, env: { ...process.env, SRC_HASH: h } });
+      try { execSync('node scripts/fetch-data.mjs', { stdio: 'inherit', timeout: 10 * 60e3, env: { ...process.env, SRC_HASH: h } }); }
+      catch (e) { failedHash = h; failedAt = Date.now(); throw e; }   // don't refetch everything every 90 s while poe.ninja struggles
       sh('git add data.json snapshots.json 2>/dev/null || git add data.json');
       sh('git commit -q -m "Refresh prices"');
       let pushed = false;
@@ -46,5 +50,6 @@ while (Date.now() < stop) {
       if (!pushed) { sh('git rebase --abort || true'); sh('git fetch -q origin main && git reset -q --hard origin/main'); }
     }
   } catch (e) { console.log(`check failed: ${e.message}`); }
+  if (Date.now() + CHECK_EVERY >= stop) break;
   await sleep(CHECK_EVERY);
 }

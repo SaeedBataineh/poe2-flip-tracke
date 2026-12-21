@@ -136,13 +136,16 @@ function fillCats(){
 async function load(first){
   try{
     const [p,d]=await Promise.all([first?fetch('past-leagues.json',{cache:'no-cache'}).then(r=>r.json()):P,fetch('data.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json())]);
-    P=p;now=d;build();if(first)fillCats();draw();
-  }catch(e){if(first)$('icount').textContent='Could not load past league data.'}
+    P=p;now=d;build();if(!catsDone){fillCats();catsDone=true}draw();
+  }catch(e){if(!P)$('icount').textContent='Could not load past league data. Retrying.'}
 }
+let catsDone=false;
 
 for(const i of ['iq','icat','iminv','ih','isame','iday'])$(i).addEventListener('input',()=>{shown=PAGE;draw()});
 $('imore').addEventListener('click',()=>{shown+=PAGE;draw()});
 for(const i of ['wd','we','wc','share'])document.getElementById(i)?.addEventListener('input',()=>draw());
 load(true);
-setInterval(()=>load(false),10*60e3);   // pick up new prices and roll over to the next league day
+setInterval(()=>load(!P),10*60e3);      // roll over to the next league day, or retry a failed first load
+setInterval(()=>{if(!P)load(true)},60e3);
+window.addEventListener('poe2-data',e=>{if(P){now=e.detail;build();draw()}});   // new prices from the page's own check
 }

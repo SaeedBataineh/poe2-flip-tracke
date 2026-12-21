@@ -443,9 +443,9 @@ function plan(){
     <td class="n up">${pct(r.pct)}</td></tr>`}).join('')||'<tr><td colspan="6" class="m">No flips match. Try a larger budget, a larger share of daily volume, or looser filters.</td></tr>';
 }
 
-function fillCats(){
+function fillCats(){                                  // rebuilt on each refresh so new categories show up
   const o=[...new Set(items.map(i=>i.cat))].sort().map(c=>`<option>${esc(c)}</option>`).join('');
-  $('cat').insertAdjacentHTML('beforeend',o);$('cat2').insertAdjacentHTML('beforeend',o);
+  for(const id of ['cat','cat2']){const el=$(id),v=el.value;el.innerHTML='<option value="">All</option>'+o;el.value=v;if(el.value!==v)el.value=''}
 }
 
 for(const i of ['q','cat','minv','rank','held'])$(i).addEventListener('input',()=>{fShown=PAGE;drawFlips()});
@@ -517,10 +517,13 @@ document.querySelectorAll('#mtab th').forEach(th=>th.addEventListener('click',()
 document.querySelectorAll('nav .links a').forEach(a=>a.addEventListener('click',()=>{document.querySelectorAll('nav .links a').forEach(x=>x.classList.toggle('on',x===a))}));
 
 const loadSnaps=()=>fetch('snapshots.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(x=>{SNAPS=Array.isArray(x)?x:[]}).catch(()=>{});
-loadSnaps().then(()=>fetch('data.json',{cache:'no-cache'})).then(r=>r.json()).then(d=>{D=d;build();fillCats();header();
+// First load. If it fails (offline, bad response), the every-minute check retries it.
+const init=()=>loadSnaps().then(()=>fetch('data.json',{cache:'no-cache',signal:AbortSignal.timeout(20e3)})).then(r=>r.json()).then(d=>{D=d;build();fillCats();header();
     try{const w=JSON.parse(localStorage.getItem('poe2-wallet')||'{}');if(w.divine)$('wd').value=w.divine;if(w.exalted)$('we').value=w.exalted;if(w.chaos)$('wc').value=w.chaos;if(w.share)$('share').value=w.share}catch(e){}
-    plan();drawFlips();drawMkt();drawLoops();drawSpreads()})
-  .catch(()=>{$('updated').textContent='Could not load price data.'});
+    $('share').dispatchEvent(new Event('input'));     // runs plan() and tells Investments the saved budget is in
+    drawFlips();drawMkt();drawLoops();drawSpreads()})
+  .catch(()=>{$('updated').textContent='Could not load price data. Retrying every minute.'});
+init();
 
 // Live refresh clock. A GitHub Action watches poe.ninja every 90 seconds and publishes new prices
 // within a few minutes of them appearing (poe.ninja itself updates about once an hour). The page
@@ -538,19 +541,29 @@ function tick(){
   $('clock').textContent=s;
 }
 async function check(){
-  if(!D||checking)return;
+  if(checking)return;
   checking=true;
-  try{const d=await (await fetch('data.json?'+Date.now(),{cache:'no-store'})).json();lastCheck=Date.now();
-    if(d.t&&d.t!==D.t){await loadSnaps();D=d;build();header();plan();drawFlips();drawMkt();drawLoops();drawSpreads();flash=Date.now()+60e3}
+  try{
+    if(!D){await init();return}
+    const d=await (await fetch('data.json?'+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(20e3)})).json();lastCheck=Date.now();
+    if(d.t&&d.t!==D.t){
+      await loadSnaps();D=d;build();fillCats();header();
+      // Keep a gold fee you're halfway through typing: plan() rebuilds the table.
+      const a=document.activeElement,typing=a?.classList.contains('gfee')?{n:a.dataset.n,v:a.value}:null;
+      plan();
+      if(typing){const el=[...document.querySelectorAll('#ptab .gfee')].find(e=>e.dataset.n===typing.n);if(el){el.value=typing.v;el.focus()}}
+      drawFlips();drawMkt();drawLoops();drawSpreads();flash=Date.now()+60e3;
+      window.dispatchEvent(new CustomEvent('poe2-data',{detail:d}));   // Investments uses the same new prices
+    }
   }catch(e){}
-  checking=false;tick();
+  finally{checking=false;tick()}
 }
 setInterval(tick,1000);
 setInterval(check,60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 }
 </script>
-<script src="investments.js?v=8" defer></script>
-<script src="timing.js?v=1" defer></script>
+<script src="investments.js?v=9" defer></script>
+<script src="timing.js?v=2" defer></script>
 </body>
 </html>
