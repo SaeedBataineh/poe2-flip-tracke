@@ -27,12 +27,16 @@ jobs:
         with:
           node-version: 20
       - name: Watch poe.ninja and publish new prices
+        id: watch
         run: node scripts/watch.mjs
       - name: Start the next watcher
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # If the watcher broke (bad push, GitHub outage), wait before the next one so a fast failure
+          # doesn't start a new run every minute.
+          if [ "${{ steps.watch.outcome }}" != success ]; then sleep 600; fi
           for i in 1 2 3 4 5; do
             gh api -X POST "repos/${{ github.repository }}/actions/workflows/refresh-data.yml/dispatches" -f ref=main && exit 0
             sleep 30

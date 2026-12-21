@@ -65,4 +65,5 @@ async function load(){
 for(const i of ['tq','tminv','tsort'])$(i).addEventListener('input',()=>{shown=PAGE;draw()});
 $('tmore').addEventListener('click',()=>{shown+=PAGE;draw()});
 load();
+setInterval(()=>{if(!H)load()},60e3);   // retry a failed first load
 }
