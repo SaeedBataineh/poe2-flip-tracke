@@ -18,7 +18,7 @@ const median=a=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y);if(!a.length)return nul
 const md=t=>t.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
 
 // Your My Budget currency (same inputs as the planner), valued in Divine at the exchange rates.
-const num=id=>+(document.getElementById(id)?.value)||0;
+const num=id=>Math.max(0,+(document.getElementById(id)?.value)||0);
 const wallet=()=>{const r=now?.r||{};return {divine:num('wd'),exalted:num('we'),chaos:num('wc'),div:num('wd')+(r.exalted?num('we')/r.exalted:0)+(r.chaos?num('wc')/r.chaos:0),share:+(document.getElementById('share')?.value)||0.1}};
 const gfmt=g=>g>=1e6?(g/1e6).toFixed(1)+'M':g>=1e3?(g/1e3).toFixed(g>=1e4?0:1)+'k':String(Math.round(g));
 let P,now,base=[],shown=PAGE,day=1,target=null,maxDay=1;
@@ -63,11 +63,11 @@ const KEY={d:'divine',e:'exalted',c:'chaos'};
 function order(r,W,typ){
   const Lt=window.poe2Lots,R={divine:1,...(now?.r||{})};
   if(!Lt||!(r.now>0))return null;
-  const maxItems=W.share*(r.vol||0)/r.now;
   let best=null;
   for(const [k,rate,pv] of r.ps){
     const cur=KEY[k];
     if(!cur||!(rate>0)||(pv||0)<Lt.MINLEG||!(W[cur]>0))continue;
+    const maxItems=W.share*pv/r.now;             // your share of this pair's own daily volume, not the item's total
     const L=(Lt.UNIT.has(r.cat)?Lt.unitLot:cur==='exalted'?Lt.lot:Lt.divLot)(rate,'buy');
     if(!L)continue;
     const n=Math.floor(Math.min(W[cur]/L.x,maxItems/L.y));
@@ -105,6 +105,10 @@ function draw(){
       &&(!same||(r.past!=null&&r.nowChg!=null&&Math.sign(r.past)===Math.sign(r.nowChg))))
     .sort((a,b)=>b[k]-a[k]||(b.typ??-9)-(a.typ??-9));
   const n=target-day;
+  if(n<1){                                       // the league has run longer than any past league we have data for
+    $('ilbl').innerHTML=`Today is day ${day}. Past leagues only have data up to day ${maxDay}, so there is nothing to compare against.`;
+    $('itab').tBodies[0].innerHTML='';$('icount').textContent='';$('imore').hidden=true;return;
+  }
   $('ilbl').innerHTML=`<b>Day ${target}</b> · ${md(dateOf(target))} · ${n} day${n===1?'':'s'} from now (today is day ${day})`;
   $('itarget').innerHTML=`Price now<br>→ day ${target}`;$('iworth').innerHTML=`Profit<br>by day ${target}`;
   const W=wallet();
