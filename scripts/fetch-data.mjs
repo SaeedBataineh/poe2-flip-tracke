@@ -54,14 +54,14 @@ for (const type of TYPES) {
 }
 if (!rates || rows.length < 50) throw new Error(`Only ${rows.length} items fetched; keeping the old data.json`);
 
-// Keep the last 3 earlier updates (rates and volumes only) so the page can tell whether a flip held up.
+// Keep the last 12 earlier updates (rates and volumes only) so the page can tell whether a flip held up.
 const SNAP = new URL('../snapshots.json', import.meta.url);
 try {
   const old = JSON.parse(await readFile(OUT, 'utf8'));
   let snaps = [];
   try { snaps = JSON.parse(await readFile(SNAP, 'utf8')); } catch {}
   if (old.t && old.h !== process.env.SRC_HASH && !snaps.some(x => x.t === old.t)) {
-    snaps = [{ t: old.t, i: old.i.map(r => [r[0], r[5].map(p => [p[0], p[1], p[2]])]) }, ...snaps].slice(0, 3);
+    snaps = [{ t: old.t, i: old.i.map(r => [r[0], r[5].map(p => [p[0], p[1], p[2]])]) }, ...snaps].slice(0, 12);
     await writeFile(SNAP, JSON.stringify(snaps));
   }
 } catch (e) { console.log(`No snapshot kept: ${e.message}`); }
