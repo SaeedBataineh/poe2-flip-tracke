@@ -49,6 +49,9 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
 .up{color:var(--up)}.down{color:var(--down)}.m{color:var(--mute)}
 .note{color:var(--mute);font-size:12px;padding:10px 18px 14px;max-width:900px}
 .note:not(.tot):not(.keep){display:none}   /* explanations live in the ? tooltip next to each heading */
+.shop-h{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin:6px 0 8px}.shop-h h3{margin:0;font-size:15px;color:var(--fg,#fafafa)}
+.shop{width:100%;border-collapse:collapse;margin-bottom:8px}.shop td,.shop th{padding:8px 10px;border-top:1px solid var(--line,#27272a);text-align:left;vertical-align:middle}
+.shop th{font-size:12px;color:var(--mute);font-weight:500}.shop tr.done td{opacity:.45}.shop .steps li{margin:2px 0}
 .tip{display:inline-block;margin-left:8px;width:16px;height:16px;line-height:16px;text-align:center;border:1px solid var(--line,#3f3f46);border-radius:50%;font-size:11px;font-weight:400;color:var(--mute);cursor:help;vertical-align:middle}
 .more{display:block;margin:10px auto 14px;background:var(--bg);color:var(--blue);border:1px solid var(--line);border-radius:4px;padding:7px 16px;font:inherit;cursor:pointer}
 .more[hidden]{display:none}
@@ -108,7 +111,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       </div>
     </div>
     <div class="note tot" id="ptot"></div>
-    <div class="note tot" id="pplan"></div>
+    <div class="tot" id="pplan" style="padding:4px 18px 10px"></div>
     <div class="pf">
       <label>Max gold cost<input id="pgold" type="number" min="0" step="10000" placeholder="Any"></label>
       <label>Min profit (div)<input id="pmin" type="number" min="0" step="0.1" placeholder="Any"></label>
@@ -450,7 +453,7 @@ function simulate(f,w,share){
     const L=swapLot(from,to),n=Math.min(Math.floor(W[from]/L.x),Math.ceil(need/L.y));
     if(n<1)return;
     W[from]-=n*L.x;W[to]+=n*L.y;const g=n*L.y*goldOf(CUR[to].n);gold+=g;
-    steps.push({t:`Swap: pay <b>${num(n*L.x)}</b> ${cur(from)} for <b>${num(n*L.y)}</b> ${cur(to)}`,r:`${L.x} ${cur(from)} : ${L.y} ${cur(to)}`,g});
+    steps.push({t:`Swap: pay <b>${num(n*L.x)}</b> ${cur(from)} for <b>${num(n*L.y)}</b> ${cur(to)}`,r:`${L.x} ${cur(from)} : ${L.y} ${cur(to)}`,g,k:'Swap',n,a:[L.x,cur(from),L.y,cur(to)]});
   };
   if(c==='divine'){swap('exalted','divine',want-W.divine);swap('chaos','divine',want-W.divine)}
   else swap('divine',c,want-W[c]);
@@ -462,12 +465,12 @@ function simulate(f,w,share){
   const spend=orders*f.b.buy.x,bought=orders*f.b.buy.y,sold=sells*f.s.sell.y,get=sells*f.s.sell.x;
   W[c]-=spend;const Wleft={...W};W[s]+=get;
   const gBuy=gi?bought*gi:0,gSell=get*goldOf(CUR[s].n);gold+=gBuy+gSell;
-  steps.push({t:`Buy: pay <b>${num(spend)}</b> ${cur(c)} for <b>${num(bought)}</b> ${icon(f.img,f.name)}`,r:`${f.b.buy.x} ${cur(c)} : ${f.b.buy.y} ${icon(f.img,f.name)}`,g:gBuy,unk:!gi,mine:GOLD[f.name]==null&&MYGOLD[f.name]!=null,nm:f.name});
-  steps.push({t:`Sell: <b>${num(sold)}</b> ${icon(f.img,f.name)} for <b>${num(get)}</b> ${cur(s)}`,r:`${f.s.sell.y} ${icon(f.img,f.name)} : ${f.s.sell.x} ${cur(s)}`,g:gSell,left:bought-sold,depth:f.check==='ok'?`last hour ${num(f.gb.vi)} bought · ${num(f.gs.vi)} sold on these pairs`:'not checked against last hour'});
+  steps.push({t:`Buy: pay <b>${num(spend)}</b> ${cur(c)} for <b>${num(bought)}</b> ${icon(f.img,f.name)}`,r:`${f.b.buy.x} ${cur(c)} : ${f.b.buy.y} ${icon(f.img,f.name)}`,g:gBuy,k:'Buy',n:orders,a:[f.b.buy.x,cur(c),f.b.buy.y,icon(f.img,f.name)],unk:!gi,mine:GOLD[f.name]==null&&MYGOLD[f.name]!=null,nm:f.name});
+  steps.push({t:`Sell: <b>${num(sold)}</b> ${icon(f.img,f.name)} for <b>${num(get)}</b> ${cur(s)}`,r:`${f.s.sell.y} ${icon(f.img,f.name)} : ${f.s.sell.x} ${cur(s)}`,g:gSell,k:'Sell',n:sells,a:[f.s.sell.y,icon(f.img,f.name),f.s.sell.x,cur(s)],left:bought-sold,depth:f.check==='ok'?`last hour ${num(f.gb.vi)} bought · ${num(f.gs.vi)} sold on these pairs`:'not checked against last hour'});
   if(s!=='divine'){                                    // swap the proceeds back to Divine
     const L=swapLot(s,'divine'),n=Math.floor(get/L.x);
     if(n>=1){W[s]-=n*L.x;W.divine+=n*L.y;const g=n*L.y*GOLD['Divine Orb'];gold+=g;
-      steps.push({t:`Swap back: pay <b>${num(n*L.x)}</b> ${cur(s)} for <b>${num(n*L.y)}</b> ${cur('divine')}`,r:`${L.x} ${cur(s)} : ${L.y} ${cur('divine')}`,g,keep:get-n*L.x,ks:s});}
+      steps.push({t:`Swap back: pay <b>${num(n*L.x)}</b> ${cur(s)} for <b>${num(n*L.y)}</b> ${cur('divine')}`,r:`${L.x} ${cur(s)} : ${L.y} ${cur('divine')}`,g,k:'Swap back',n,a:[L.x,cur(s),L.y,cur('divine')],keep:get-n*L.x,ks:s});}
   }
   const end=val(W)+(bought-sold)*itemDiv;              // leftover items valued at what you paid
   const profit=end-start;
@@ -507,8 +510,14 @@ function plan(){
     picks.push({r,used:val(Wl)-val(r.Wleft)});
   }
   const P=picks.reduce((a,p)=>({used:a.used+p.used,profit:a.profit+p.r.profit,gold:a.gold+p.r.gold}),{used:0,profit:0,gold:0});
-  $('pplan').innerHTML=picks.length?`<b>Split:</b> ${picks.map(p=>`${icon(p.r.f.img,p.r.f.name)} ${esc(p.r.f.name)} ${fmt(p.used)} ${cur('divine')}`).join(' · ')}
-    <br>Uses ${fmt(P.used)} of ${fmt(totDiv)} ${cur('divine')} · profit <span class="up">+${fmt(P.profit)}</span> ${cur('divine')} · gold ${goldFmt(P.gold)}${P.used<totDiv-0.5?` · the rest has no checked market deep enough right now`:''}`:'';
+  let done={};try{done=JSON.parse(localStorage.getItem('poe2-done'))||{}}catch(e){}
+  const ord=st=>`${st.a[0]} ${st.a[1]} <span class="eq">→</span> ${st.a[2]} ${st.a[3]}<span class="m"> ×${num(st.n)}</span>`;
+  $('pplan').innerHTML=picks.length?`<div class="shop-h"><h3>Shopping list</h3><span>Uses <b>${fmt(P.used)}</b> of ${fmt(totDiv)} ${cur('divine')} · profit <b class="up">+${fmt(P.profit)}</b> ${cur('divine')} · gold ${goldFmt(P.gold)}</span></div>
+    <table class="shop"><thead><tr><th></th><th>Item</th><th>Orders to place (ratio × how many)</th><th class="n">Profit</th></tr></thead><tbody>${picks.map(p=>{const f=p.r.f,id=esc(f.name);return `<tr class="${done[f.name]?'done':''}">
+      <td><input type="checkbox" class="pdone" data-n="${id}"${done[f.name]?' checked':''} aria-label="Done"></td>
+      <td><div class="it">${icon(f.img,f.name,'i')}<span>${id}</span></div></td>
+      <td><ol class="steps">${p.r.steps.map(st=>`<li><b>${st.k}</b> ${ord(st)}</li>`).join('')}</ol></td>
+      <td class="n up">+${fmt(p.r.profit)} ${cur('divine')}</td></tr>`}).join('')}</tbody></table>`:'';
   $('ptab').tBodies[0].innerHTML=shown.slice(0,15).map(r=>{const f=r.f;return `<tr>
     <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}<br><span class="sub">${f.streak>1?`Held ${f.streak} updates`:'New'} · ${CHK[f.check]}</span></span></div></td>
     <td><ol class="steps">${r.steps.map(st=>`<li>${st.t}<br><span class="sub">Ratio ${st.r} · gold ${st.unk||st.mine?`<input class="gfee" type="number" min="0" step="1" placeholder="fee?" title="Gold per item, as the exchange shows it in game. Clear it to remove your fee." data-n="${esc(st.nm)}"${st.mine?` value="${MYGOLD[st.nm]}"`:''}> per item${st.mine?` (${goldFmt(st.g)})`:''}`:goldFmt(st.g)}${st.left>0?` · ${st.left} left over`:''}${st.depth?` · ${st.depth}`:''}${st.keep>0?` · ${num(st.keep)} ${esc(CUR[st.ks].n)} kept`:''}</span></li>`).join('')}</ol></td>
@@ -525,6 +534,11 @@ function fillCats(){                                  // rebuilt on each refresh
 
 for(const i of ['q','cat','minv','rank','held','chk'])$(i).addEventListener('input',()=>{fShown=PAGE;drawFlips()});
 for(const i of ['wd','we','wc','share','pgold','pmin','punk','psort'])$(i).addEventListener('input',plan);
+$('pplan').addEventListener('change',e=>{
+  const el=e.target.closest('.pdone');if(!el)return;let d={};try{d=JSON.parse(localStorage.getItem('poe2-done'))||{}}catch(err){}
+  if(el.checked)d[el.dataset.n]=1;else delete d[el.dataset.n];try{localStorage.setItem('poe2-done',JSON.stringify(d))}catch(err){}
+  el.closest('tr').classList.toggle('done',el.checked);
+});
 $('ptab').addEventListener('change',e=>{          // a gold fee typed in for an item the game table doesn't list
   const el=e.target.closest('.gfee');if(!el)return;const v=Math.round(+el.value);
   if(v>0)MYGOLD[el.dataset.n]=v;else if(el.value==='')delete MYGOLD[el.dataset.n];else return;   // blank removes your fee
