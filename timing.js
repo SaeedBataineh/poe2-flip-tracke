@@ -47,13 +47,13 @@ function draw(){
     <td class="n">${r.days}</td>
     <td class="n">${fmt(r.vol)}</td></tr>`).join('')||'<tr><td colspan="7" class="m">No items match these filters.</td></tr>';
   $('tmore').hidden=list.length<=shown;
-  $('tcount').textContent=`${list.length} items · hours in ${TZ} · from ${Math.round(H.days)} days of hourly trades`;
+  $('tcount').textContent=`${list.length} items · ${TZ}`;
   // The whole market: share of each day's trading that happens in each local hour.
   const act=Array(24).fill(0);H.act.forEach((v,u)=>{act[local(u)]+=v||0});
   const top=Math.max(...act)||1,busy=act.indexOf(Math.max(...act)),quiet=act.indexOf(Math.min(...act));
   $('tact').innerHTML=`<div class="actbar">${act.map((v,h)=>`<i title="${hh(h)}: ${(v*100).toFixed(1)}% of the day's trading" style="height:${Math.max(4,v/top*100).toFixed(0)}%"></i>`).join('')}</div>
     <div class="acthr">${act.map((v,h)=>`<span>${h%3?'':hh(h).slice(0,2)}</span>`).join('')}</div>
-    <div class="sub">Market activity by hour (${esc(TZ)}): busiest around <b>${hh(busy)}</b>, quietest around <b>${hh(quiet)}</b>.</div>`;
+    <div class="sub">Busiest <b>${hh(busy)}</b> · quietest <b>${hh(quiet)}</b></div>`;
 }
 
 async function load(){

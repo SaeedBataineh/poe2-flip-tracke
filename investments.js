@@ -122,7 +122,7 @@ function draw(){
     <td class="n">${r.profit!=null?`<b class="${cls(r.profit)}">${r.profit>0?'+':r.profit<0?'-':''}${fmt(Math.abs(r.profit))}</b> ${div()}<br><span class="sub">worth ${fmt(r.worth)}</span>`:'-'}</td>
     <td class="n"><span class="${cls(r.past)}">${pct(r.past)}</span><br><span class="${cls(r.nowChg)}">${pct(r.nowChg)}</span></td>
     <td class="n">${fmt(r.vol)}</td></tr>`).join('')||`<tr><td colspan="${7+P.leagues.length}" class="m">No items match these filters.</td></tr>`;
-  $('icount').textContent=`League day ${day} of ${P.league} · ${list.length} items · patterns from ${P.leagues.length} past leagues`;
+  $('icount').textContent=`Day ${day} · ${list.length} items`;
   $('imore').hidden=list.length<=shown;
   const ls=P.leagues.map(l=>`${esc(l.name)} (${l.days} days from ${md(new Date(l.start+'T00:00:00Z'))})`).join(', ');
   $('inote').innerHTML=`These are <b>not predictions</b>. Each league column is how the item's Divine price moved in that league from league day ${day} to day ${target}. `+

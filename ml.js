@@ -108,7 +108,7 @@ function drawAlerts(){
     <td class="n">${fmt(r.vol)}</td>
     <td class="m" style="white-space:normal;min-width:180px">${[r.priceFlag?`${r.move>0?'Jumped':'Dropped'} ${pct(Math.abs(r.move)).slice(1)} since the last update, ${r.z.toFixed(0)}× its usual move`:'',r.volFlag?`trading ${r.vr.toFixed(1)}× its usual volume`:''].filter(Boolean).join('; ')}</td></tr>`).join('')
     ||`<tr><td colspan="7" class="m">${S.length?'Nothing unusual in the latest update.':'Waiting for a second update to compare with.'}</td></tr>`;
-  $('acount').textContent=al.length?`${al.length} item${al.length===1?'':'s'} moving unusually in the latest update`:'Checks every poe.ninja update against each item\'s usual hourly move and volume';
+  $('acount').textContent=al.length?`${al.length} item${al.length===1?'':'s'} moving unusually in the latest update`:'None right now';
 }
 
 const rng=f=>f?`<span class="sub">${pct(f.lo,0)} to ${pct(f.hi,0)}</span>`:'';
@@ -128,7 +128,7 @@ function drawForecasts(){
     <td class="n ${r.b?.n?cls(r.b.past):'m'}">${r.b?.n?pct(r.b.past):'-'}<br><span class="sub">${r.b?.n?`${r.b.n} league${r.b.n===1?'':'s'}`:'new item'}</span></td>
     <td class="n">${fmt(r.vol)}</td></tr>`).join('')||'<tr><td colspan="8" class="m">No items match these filters.</td></tr>';
   const F_=ML.forecast;
-  $('xcount').textContent=`${rows.length} items · league day ${F_.league_day} · models retrained ${new Date(ML.t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}`;
+  $('xcount').textContent=`${rows.length} items`;
   $('xmore').hidden=rows.length<=shown;
 }
 

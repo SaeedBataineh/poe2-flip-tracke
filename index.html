@@ -48,6 +48,8 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
 .rate .eq{color:var(--dim);margin:0 2px}
 .up{color:var(--up)}.down{color:var(--down)}.m{color:var(--mute)}
 .note{color:var(--mute);font-size:12px;padding:10px 18px 14px;max-width:900px}
+.note:not(.tot):not(.keep){display:none}   /* explanations live in the ? tooltip next to each heading */
+.tip{display:inline-block;margin-left:8px;width:16px;height:16px;line-height:16px;text-align:center;border:1px solid var(--line,#3f3f46);border-radius:50%;font-size:11px;font-weight:400;color:var(--mute);cursor:help;vertical-align:middle}
 .more{display:block;margin:10px auto 14px;background:var(--bg);color:var(--blue);border:1px solid var(--line);border-radius:4px;padding:7px 16px;font:inherit;cursor:pointer}
 .more[hidden]{display:none}
 .wallet{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
@@ -89,7 +91,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
   <section class="panel head">
     <div>
       <h1>Conquerors of Wraeclast Flips</h1>
-      <div class="sub" id="updated">Loading prices…</div>
+      <div class="sub" id="updated">Loading…</div>
       <div class="sub" id="clock"></div>
     </div>
     <div class="stats" id="stats"></div>
@@ -97,7 +99,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
 
   <section class="panel" id="plan">
     <div class="bar">
-      <div><h2>My Budget</h2><div class="sub">Enter what you hold. Saved in this browser.</div></div>
+      <div><h2>My Budget</h2></div>
       <div class="wallet">
         <label for="wd"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencymodvalues.webp" alt="Divine Orb" title="Divine Orb"><input id="wd" type="number" min="0" step="1" placeholder="0" aria-label="Divine Orbs"></label>
         <label for="we"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencyaddmodtorare.webp" alt="Exalted Orb" title="Exalted Orb"><input id="we" type="number" min="0" step="1" placeholder="0" aria-label="Exalted Orbs"></label>
@@ -138,7 +140,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
   </section>
 
   <section class="panel" id="more">
-    <div class="bar"><div><h2>Currency Loops</h2><div class="sub">Go around Divine, Exalted and Chaos and end with more than you started with</div></div></div>
+    <div class="bar"><div><h2>Currency Loops</h2></div></div>
     <div class="scroll"><table id="ltab"><thead><tr>
       <th>Loop</th><th>Steps for 10 Divine</th><th class="n">Gold cost</th><th class="n">Profit</th><th class="n">Profit %</th>
     </tr></thead><tbody></tbody></table></div>
@@ -228,7 +230,8 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       <th data-k="name">Item</th><th data-k="cat">Category</th><th class="n" data-k="div">Divine</th><th class="n" data-k="ex">Exalted</th><th class="n" data-k="chaos">Chaos</th><th class="n" data-k="vol" title="poe.ninja volume: Divine traded per hour, averaged over the last 6 hours">Volume /h</th><th class="n" data-k="chg">7d</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="mmore" hidden>Show more</button>
-    <p class="note">Prices from <a href="https://poe.ninja/poe2/economy">poe.ninja</a>, refreshed every hour. Exalted and Chaos columns use the Divine/Exalted and Divine/Chaos exchange rates. Not affiliated with Grinding Gear Games.</p>
+    <p class="note">Exalted and Chaos columns use the Divine/Exalted and Divine/Chaos exchange rates.</p>
+    <p class="note keep">Data: <a href="https://poe.ninja/poe2/economy">poe.ninja</a>, GGG. Not affiliated with Grinding Gear Games.</p>
   </section>
 </main>
 
@@ -351,7 +354,7 @@ window.poe2Rebuild=()=>{if(D){build();header();drawFlips()}};
 
 function header(){
   const t=new Date(D.t);
-  $('updated').textContent=`Prices from ${t.toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}`;
+  $('updated').textContent='';
   tick();
   const top=[...flips].filter(f=>f.liq>=50&&f.edge<=0.6&&f.held).sort((a,c)=>c.edge-a.edge)[0];
   const stat=(label,val)=>`<div class="stat"><span class="l">${esc(label)}</span><b>${val}</b></div>`;
@@ -449,7 +452,7 @@ function plan(){
   const pos=id=>Math.max(0,+$(id).value||0),w={divine:pos('wd'),exalted:pos('we'),chaos:pos('wc')},share=+$('share').value;
   try{localStorage.setItem('poe2-wallet',JSON.stringify({...w,share}))}catch(e){}
   const totDiv=val(w);
-  $('ptot').innerHTML=totDiv>0?`Your currency is worth about <b>${fmt(totDiv)}</b> ${cur('divine')} at the current exchange rates (1 ${cur('divine')} = ${fmt(R.exalted)} ${cur('exalted')} = ${fmt(R.chaos)} ${cur('chaos')}).`:'Enter your currency above to see the best flips you can afford.';
+  $('ptot').innerHTML=totDiv>0?`Total ≈ <b>${fmt(totDiv)}</b> ${cur('divine')}`:'';
   if(!(totDiv>0)){$('ptab').tBodies[0].innerHTML='';return}
   const rows=[];
   for(const f of flips){
@@ -465,8 +468,8 @@ function plan(){
   const shown=rows.filter(r=>(r.goldKnown||maxG===Infinity)&&r.gold<=maxG&&r.profit>=minP&&(!hideUnk||r.goldKnown))
     .sort((a,b)=>(k==='gold'||k==='eff')&&a.goldKnown!==b.goldKnown?b.goldKnown-a.goldKnown:k==='gold'?a.gold-b.gold:b[k]-a[k]);
   $('ptab').tBodies[0].innerHTML=shown.slice(0,15).map(r=>{const f=r.f;return `<tr>
-    <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}<br><span class="sub">${f.streak>1?`Held ${f.streak} updates in a row`:'New this update'}</span></span></div></td>
-    <td><ol class="steps">${r.steps.map(st=>`<li>${st.t}<br><span class="sub">Ratio to enter: ${st.r} · gold ${st.unk||st.mine?`<input class="gfee" type="number" min="0" step="1" placeholder="fee?" title="Gold per item, as the exchange shows it in game. Clear it to remove your fee." data-n="${esc(st.nm)}"${st.mine?` value="${MYGOLD[st.nm]}"`:''}> per item${st.mine?` (${goldFmt(st.g)})`:''}`:goldFmt(st.g)}${st.left>0?` · ${st.left} left over`:''}${st.keep>0?` · ${num(st.keep)} ${esc(CUR[st.ks].n)} kept`:''}</span></li>`).join('')}</ol></td>
+    <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}<br><span class="sub">${f.streak>1?`Held ${f.streak} updates`:'New'}</span></span></div></td>
+    <td><ol class="steps">${r.steps.map(st=>`<li>${st.t}<br><span class="sub">Ratio ${st.r} · gold ${st.unk||st.mine?`<input class="gfee" type="number" min="0" step="1" placeholder="fee?" title="Gold per item, as the exchange shows it in game. Clear it to remove your fee." data-n="${esc(st.nm)}"${st.mine?` value="${MYGOLD[st.nm]}"`:''}> per item${st.mine?` (${goldFmt(st.g)})`:''}`:goldFmt(st.g)}${st.left>0?` · ${st.left} left over`:''}${st.keep>0?` · ${num(st.keep)} ${esc(CUR[st.ks].n)} kept`:''}</span></li>`).join('')}</ol></td>
     <td class="n">${goldFmt(r.gold)}${r.goldKnown?'':' + ?'}</td>
     <td class="n up">+${fmt(r.profit)} ${cur('divine')}</td>
     <td class="n">${r.goldKnown?'':'≤ '}${fmt(r.eff)} ${cur('divine')}</td>
@@ -497,7 +500,7 @@ function drawLoops(){
       const a=path[i],b=path[i+1],r=P(a,b),L=r&&divLot(r,'buy');
       const n=L?Math.floor(W[a]/L.x):0;if(n<1){ok=false;break}
       W[a]-=n*L.x;W[b]+=n*L.y;const g=n*L.y*(goldOf(NM[b])||0);gold+=g;
-      steps.push(`Pay <b>${num(n*L.x)}</b> ${cur(a)} for <b>${num(n*L.y)}</b> ${cur(b)}<br><span class="sub">Ratio to enter: ${L.x} ${cur(a)} : ${L.y} ${cur(b)} · gold ${goldFmt(g)}</span>`);
+      steps.push(`Pay <b>${num(n*L.x)}</b> ${cur(a)} for <b>${num(n*L.y)}</b> ${cur(b)}<br><span class="sub">Ratio ${L.x} ${cur(a)} : ${L.y} ${cur(b)} · gold ${goldFmt(g)}</span>`);
     }
     if(!ok)continue;
     const profit=W.divine-10,kept=['exalted','chaos'].filter(c=>W[c]>0).map(c=>`${num(W[c])} ${cur(c)}`).join(' + ');
@@ -569,7 +572,7 @@ function tick(){
   const now=Date.now(),age=now-new Date(D.t);
   let s=`Updated ${dur(age)} ago · `;
   if(now<flash)s=`New prices loaded · `+s;
-  s+=age<75*60e3?`poe.ninja posts new prices about once an hour, and this page picks them up within a few minutes`:`these prices are over an hour old, still checking for new ones every minute`;
+  s+=age<75*60e3?`checking every minute`:`over an hour old, checking every minute`;
   if(lastCheck)s+=` · checked ${dur(now-lastCheck)} ago`;
   $('clock').textContent=s;
 }
@@ -595,10 +598,24 @@ setInterval(tick,1000);
 setInterval(check,60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 }
+
+// Explanations: each .note is hidden and its text shown as a hover tooltip on a "?" beside the heading above it.
+(()=>{
+  let h=null;const groups=new Map();
+  document.querySelectorAll('h2, .note:not(.tot):not(.keep)').forEach(el=>{
+    if(el.tagName==='H2'){h=el;return}
+    if(!h)return;if(!groups.has(h))groups.set(h,[]);groups.get(h).push(el);
+  });
+  for(const [h2,notes] of groups){
+    const tip=document.createElement('span');tip.className='tip';tip.textContent='?';h2.appendChild(tip);
+    const sync=()=>{const t=notes.map(n=>n.textContent.trim()).filter(Boolean).join('\n\n');tip.title=t;tip.hidden=!t};
+    sync();const mo=new MutationObserver(sync);notes.forEach(n=>mo.observe(n,{childList:true,characterData:true,subtree:true}));
+  }
+})();
 </script>
-<script src="investments.js?v=11" defer></script>
-<script src="timing.js?v=2" defer></script>
+<script src="investments.js?v=12" defer></script>
+<script src="timing.js?v=3" defer></script>
 <script src="ml-features.js?v=1" defer></script>
-<script src="ml.js?v=4" defer></script>
+<script src="ml.js?v=5" defer></script>
 </body>
 </html>
