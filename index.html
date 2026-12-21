@@ -299,23 +299,25 @@ function build(){
     const unit=UNIT.has(it.cat),L=p=>unit?unitLot:p.id==='exalted'?lot:divLot;
     const ps=it.pairs.filter(p=>p.rate>0&&p.vol>=MINLEG).map(p=>({...p,buy:L(p)(p.rate,'buy'),sell:L(p)(p.rate,'sell')}));
     if(ps.length<2)continue;
-    let best=null;
+    const routes=[];                                   // every buy-pair/sell-pair combination that looks profitable
     for(const b of ps)for(const s of ps){
       if(b===s||!b.buy||!s.sell)continue;
       const edge=(s.sell.eff/M[s.id])/(b.buy.eff/M[b.id])-1;
       const raw=(s.sell.eff/R[s.id])/(b.buy.eff/R[b.id])-1;
-      if(!best||edge>best.edge)best={b,s,edge,raw};
+      if(!(edge>0)||!isFinite(edge))continue;
+      let streak=1;                                    // how many updates in a row this exact route was profitable
+      for(const sn of past){
+        const g=sn.by[it.name];if(!g||!g[b.id]||!g[s.id]||!sn.M.exalted||!sn.M.chaos)break;
+        const bl=L(b)(g[b.id],'buy'),sl=L(s)(g[s.id],'sell');
+        if(!bl||!sl||(sl.eff/sn.M[s.id])/(bl.eff/sn.M[b.id])-1<=0)break;
+        streak++;
+      }
+      routes.push({b,s,edge,raw,streak,held:streak>=2,liq:Math.min(b.vol,s.vol)});
     }
-    if(!best||!(best.edge>0)||!isFinite(best.edge))continue;
-    const {b,s}=best;
-    let streak=1;                                      // how many updates in a row this exact route was profitable
-    for(const sn of past){
-      const g=sn.by[it.name];if(!g||!g[b.id]||!g[s.id]||!sn.M.exalted||!sn.M.chaos)break;
-      const bl=L(b)(g[b.id],'buy'),sl=L(s)(g[s.id],'sell');
-      if(!bl||!sl||(sl.eff/sn.M[s.id])/(bl.eff/sn.M[b.id])-1<=0)break;
-      streak++;
-    }
-    flips.push({...best,name:it.name,cat:it.cat,img:it.img,streak,held:streak>=2,liq:Math.min(b.vol,s.vol)});
+    if(!routes.length)continue;
+    routes.sort((x,y)=>y.edge-x.edge);
+    // The Flips table shows the best route; My Budget tries them all at the real pair rates.
+    flips.push({...routes[0],routes,name:it.name,cat:it.cat,img:it.img});
   }
 }
 
@@ -421,9 +423,13 @@ function plan(){
   if(!(totDiv>0)){$('ptab').tBodies[0].innerHTML='';return}
   const rows=[];
   for(const f of flips){
-    if(f.edge>0.6||f.liq<10)continue;
-    const r=simulate(f,w,share);
-    if(r&&r.profit>0)rows.push(r);
+    let best=null;
+    for(const rt of f.routes){
+      if(rt.edge>0.6||rt.liq<10)continue;
+      const r=simulate({...f,...rt},w,share);
+      if(r&&(!best||r.profit>best.profit))best=r;
+    }
+    if(best&&best.profit>0)rows.push(best);
   }
   const maxG=$('pgold').value===''?Infinity:+$('pgold').value,minP=+$('pmin').value||0,hideUnk=$('punk').value,k=$('psort').value;
   const shown=rows.filter(r=>(r.goldKnown||maxG===Infinity)&&r.gold<=maxG&&r.profit>=minP&&(!hideUnk||r.goldKnown))
