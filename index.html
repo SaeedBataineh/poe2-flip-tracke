@@ -473,7 +473,7 @@ function simulate(f,w,share){
 
 function plan(){
   const pos=id=>Math.max(0,+$(id).value||0),w={divine:pos('wd'),exalted:pos('we'),chaos:pos('wc')},share=+$('share').value;
-  try{localStorage.setItem('poe2-wallet',JSON.stringify({...w,share}))}catch(e){}
+  try{localStorage.setItem('poe2-wallet',JSON.stringify({...w,share,gold:$('pgold').value}))}catch(e){}
   const totDiv=val(w);
   $('ptot').innerHTML=totDiv>0?`Total ≈ <b>${fmt(totDiv)}</b> ${cur('divine')}`:'';
   if(!(totDiv>0)){$('ptab').tBodies[0].innerHTML='';return}
@@ -492,16 +492,19 @@ function plan(){
     .sort((a,b)=>(k==='gold'||k==='eff')&&a.goldKnown!==b.goldKnown?b.goldKnown-a.goldKnown:k==='gold'?a.gold-b.gold:b[k]-a[k]);
   // Split the budget over up to 10 flips, each sized to what its market can take. Only flips checked against
   // last hour's trades, and at most 40% of the budget in any one. A small budget does best on the highest
-  // profit %, a big one on the most profit per flip, a gold limit on profit per gold: try each order and
+  // profit %, a big one on the most profit per flip, a gold limit on profit per gold: try each mix and
   // keep the list that earns the most.
   const okRows=flips.map(f=>({f,rs:f.routes.filter(rt=>rt.check==='ok'&&rt.liq>=10).map(rt=>simulate({...f,...rt},w,share)).filter(r=>r&&r.profit>0&&r.profit>=minP&&(r.goldKnown||(maxG===Infinity&&!hideUnk)))}));
-  const fill=key=>{
+  const fill=(best,key)=>{        // best: which route to use for an item, key: which items come first
     const Wr={...w},out=[];let gold=0;
-    const order=okRows.map(o=>o.rs.reduce((a,r)=>!a||key(r)>key(a)?r:a,null)).filter(Boolean).sort((a,b)=>key(b)-key(a));
+    const order=okRows.map(o=>o.rs.reduce((a,r)=>!a||best(r)>best(a)?r:a,null)).filter(Boolean).sort((a,b)=>key(b)-key(a));
     for(const r0 of order){
       if(out.length>=10||val(Wr)<0.5)break;
-      const k=Math.min(1,0.4*totDiv/val(Wr)),Wl={divine:Wr.divine*k,exalted:Wr.exalted*k,chaos:Wr.chaos*k};
-      const r=simulate(r0.f,Wl,share);
+      const part=k=>({divine:Wr.divine*k,exalted:Wr.exalted*k,chaos:Wr.chaos*k});
+      let k=Math.min(1,0.4*totDiv/val(Wr)),Wl=part(k),r=simulate(r0.f,Wl,share);
+      for(let i=0;r&&gold+r.gold>maxG&&i<6;i++){      // over the gold limit: buy fewer
+        const spent=val(Wl)-val(r.Wleft);k=spent/val(Wr)*(maxG-gold)/r.gold*0.97;Wl=part(k);r=k>0?simulate(r0.f,Wl,share):null;
+      }
       if(!r||r.profit<=0||r.profit<minP||gold+r.gold>maxG)continue;
       for(const c of ['divine','exalted','chaos'])Wr[c]-=Wl[c]-r.Wleft[c];
       gold+=r.gold;out.push({r,used:val(Wl)-val(r.Wleft)});
@@ -509,7 +512,7 @@ function plan(){
     return out;
   };
   const earns=l=>l.reduce((a,p)=>a+p.r.profit,0);
-  const picks=[r=>r.pct,r=>r.profit,r=>r.eff].map(fill).reduce((a,b)=>earns(b)>earns(a)?b:a);
+  const by=[r=>r.pct,r=>r.profit,r=>r.eff],picks=by.flatMap(a=>by.map(b=>fill(a,b))).reduce((a,b)=>earns(b)>earns(a)?b:a);
   const P=picks.reduce((a,p)=>({used:a.used+p.used,profit:a.profit+p.r.profit,gold:a.gold+p.r.gold}),{used:0,profit:0,gold:0});
   let done={};try{done=JSON.parse(localStorage.getItem('poe2-done'))||{}}catch(e){}
   const ord=st=>`${st.a[0]} ${st.a[1]} <span class="eq">→</span> ${st.a[2]} ${st.a[3]}<span class="m"> ×${num(st.n)}</span>`;
@@ -612,7 +615,7 @@ document.querySelectorAll('nav .links a').forEach(a=>a.addEventListener('click',
 const loadSnaps=()=>Promise.all([fetch('snapshots.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(x=>{SNAPS=Array.isArray(x)?x:[]}).catch(()=>{}),fetch('streaks.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>{STK=x&&x.r?x:null}).catch(()=>{})]);
 // First load. If it fails (offline, bad response), the every-minute check retries it.
 const init=()=>loadSnaps().then(()=>fetch('data.json',{cache:'no-cache',signal:AbortSignal.timeout(20e3)})).then(r=>r.json()).then(d=>{D=d;build();fillCats();header();
-    try{const w=JSON.parse(localStorage.getItem('poe2-wallet')||'{}');if(w.divine)$('wd').value=w.divine;if(w.exalted)$('we').value=w.exalted;if(w.chaos)$('wc').value=w.chaos;if(w.share)$('share').value=w.share}catch(e){}
+    try{const w=JSON.parse(localStorage.getItem('poe2-wallet')||'{}');if(w.divine)$('wd').value=w.divine;if(w.exalted)$('we').value=w.exalted;if(w.chaos)$('wc').value=w.chaos;if(w.share)$('share').value=w.share;if(w.gold)$('pgold').value=w.gold}catch(e){}
     $('share').dispatchEvent(new Event('input'));     // runs plan() and tells Investments the saved budget is in
     drawFlips();drawMkt();drawLoops();drawSpreads()})
   .catch(()=>{$('updated').textContent='Could not load price data. Retrying every minute.'});
