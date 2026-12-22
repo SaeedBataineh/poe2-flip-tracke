@@ -135,7 +135,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
     <div class="scroll"><table id="ptab"><thead><tr>
       <th>Item</th><th>Steps</th><th class="n" data-p="gold">Gold cost</th><th class="n" data-p="profit">Profit</th><th class="n" data-p="eff">Profit per 100k gold</th><th class="n" data-p="pct">Profit %</th>
     </tr></thead><tbody></tbody></table></div>
-    <p class="note">Growth plan: each round buys, sells, swaps back and puts the profit into the next one. It assumes later rounds offer flips like the ones showing now, and it takes off an estimate of how far your own orders move the price. That estimate comes from how much each pair's price usually moves in an hour; the trade data can't show one player's effect directly. Replayed over this league's past trades, plans like this gained about 1.5 times what they promised when every order filled, and about three quarters of it when only half did. It skips items whose gold fee isn't known. To see round 1 as orders, pick "Growth plan, round 1" under Shopping list.</p>
+    <p class="note">Growth plan: each round buys, sells, swaps back and puts the profit into the next one. It assumes later rounds offer flips like the ones showing now, and it takes off an estimate of how far your own orders move the price. That estimate comes from how much each pair's price usually moves in an hour; the trade data can't show one player's effect directly. Replayed over this league's past trades, plans like this gained about 1.5 times what they promised when every order filled, and about three quarters of it when only half did. Put in and Start with are whole orbs, sized to orders the exchange accepts; profit is their value in Divine, so it can have decimals. Swap change you don't spend stays in your wallet for the next flip. It skips items whose gold fee isn't known. To see round 1 as orders, pick "Growth plan, round 1" under Shopping list.</p>
     <p class="note">Gold: the exchange charges gold for each item you receive, taken from the game's own files (Divine 800, Chaos 160, Exalted 120 and so on). A few new league items aren't in those files yet. For those, a box appears in the Buy step: type the gold per item that the exchange shows you in game, and it is saved in this browser. Until you do, that part of the fee is not counted and those rows sort after fully known ones when you sort by best profit for the gold. Each row is a separate plan that uses up to your whole budget, so pick one or split your currency across a few. Swaps between Divine, Exalted and Chaos are real steps with their own ratio and gold, and profit is what you end up with in Divine compared with what you started with, at the current exchange rates. Order sizes are capped at the share you pick of the item's hourly volume, so your orders can realistically fill. The shopping list picks the flips that earn the most for their gold. That can leave part of a big budget unused; switch it to Most profit to put more of the budget to work for a lot more gold. A gold limit covers the whole list.</p>
   </section>
 
@@ -494,33 +494,65 @@ function simulate(f,w,share){
   const end=val(W)+(bought-sold)*itemDiv;              // leftover items valued at what you paid
   const profit=end-start;
   const capped=orders>=maxOrders;
-  return {f,steps,gold,goldKnown:!!gi,profit,Wleft,capped,pct:profit/(spend/R[c]),endDiv:W.divine,eff:profit/Math.max(gold,1)*1e5};
+  return {f,steps,gold,goldKnown:!!gi,profit,Wleft,Wend:W,paid:spend,capped,pct:profit/(spend/R[c]),endDiv:W.divine,eff:profit/Math.max(gold,1)*1e5};
 }
 
 // Growth plan: reinvest each round's profit until the rounds or the gold run out (growth.js has the rules).
-// It assumes every round offers flips like the ones showing now. Returns the rounds.
-function growthPlan(budget,share){
+// It assumes every round offers flips like the ones showing now. growth.js picks the flips and sizes; every round is
+// then placed as real whole-number orders from the currency you'd hold at that point. Returns the rounds.
+function growthPlan(w,share){
+  const budget=val(w);
   const inp=id=>$(id).value===''?Infinity:Math.max(0,+$(id).value||0),gold=inp('ggold'),maxGold=inp('pgold'),rounds=Math.min(50,Math.max(1,Math.round(+$('grounds').value)||12));
   const routes=flips.flatMap(f=>f.routes.filter(rt=>rt.check==='ok'&&rt.liq>=10&&rt.gold.known).map(rt=>{
     const b=rt.b.buy,s=rt.s.sell,each=b.eff/R[rt.b.id];   // each: Divine for one item
     return {name:f.name,f:{...f,...rt},edge:rt.edge,vb:rt.gb.vi*each,vs:rt.gs.vi*each,lot:Math.ceil(s.y/b.y)*b.x/R[rt.b.id],gold:rt.gold.per};
   }));
-  const {grow,ceiling}=window.poe2Growth,go=o=>grow({routesAt:()=>routes,budget,gold,rounds,share,maxGold,...o}),L=go({}),d=cur('divine');
+  const {round,ceiling,push}=window.poe2Growth,d=cur('divine'),C=['divine','exalted','chaos'];
+  // One round's orders with at most this much gold. Proceeds can't be spent before the next round.
+  const place=(W,most)=>{
+    const left={...W},end={...W},picks=[];let g=0,earned=0;
+    for(const t of round(routes,val(W),most,share).picks){
+      let part=t.used/Math.min(t.r.vb,t.r.vs)+1e-9,r=simulate(t.r.f,left,part);
+      for(let i=0;r&&g+r.gold>most&&i<6;i++){part*=Math.min(0.9,(most-g)/r.gold);r=simulate(t.r.f,left,part)}   // whole-number swaps can cost more gold: buy fewer
+      if(!r||g+r.gold>most)continue;
+      const lost=push(t.r,r.paid/R[t.r.f.b.id]),profit=val(r.Wend)-val(left)-r.paid/R[t.r.f.b.id]*lost;
+      if(profit<0.01)continue;
+      const from={};for(const c of C){from[c]=left[c]-r.Wleft[c];end[c]+=r.Wend[c]-left[c]}
+      Object.assign(left,r.Wleft);g+=r.gold;earned+=profit;
+      picks.push({r:t.r,sim:r,from,push:lost,limit:t.limit,gold:r.gold,profit});
+    }
+    return {picks,gold:g,earned,end,from:Object.fromEntries(C.map(c=>[c,W[c]-left[c]]))};
+  };
+  const go=(gold,part=1)=>{                           // part: how much of the profit comes in
+    const out=[];let W={...w},have=gold,owed=0;        // owed: price push and unfilled profit, taken off in whole Divine
+    for(let i=0;i<rounds;i++){
+      let l=null;                                      // an even part of the gold left, or more when that's too little for whole orders
+      for(let k=1;have>0;k*=2){l=place(W,Math.min(have,maxGold,k*have/(rounds-i)));if(l.picks.length||have===Infinity||k>=rounds-i)break}
+      if(!l||!l.picks.length)break;
+      have-=l.gold;
+      owed+=val(l.end)-val(W)-part*l.earned;const pay=Math.min(Math.floor(owed),Math.floor(l.end.divine));
+      if(pay>0){l.end.divine-=pay;owed-=pay}
+      out.push({...l,start:W,goldLeft:have,value:val(l.end)-owed});W=l.end;
+    }
+    return out;
+  };
+  const L=go(gold),about=x=>x>=10?num(x):fmt(x);
+  const amt=W=>C.filter(c=>Math.floor(W[c]+1e-9)>0).map(c=>`${num(Math.floor(W[c]+1e-9))} ${cur(c)}`).join(' + ')||'-';
   const body=(id,h)=>{$(id).tBodies[0].innerHTML=h;$(id).hidden=!h};
   if(!L.length){$('gsum').textContent='No flips fit this budget and gold right now.';$('gfacts').innerHTML='';body('gflips','');body('grounds-t','');return L}
-  const end=L.at(-1).end,half=go({settle:p=>p.profit/2}).at(-1).end,used=L.reduce((a,r)=>a+r.gold,0);
-  $('gsum').innerHTML=`<b>${fmt(budget)}</b> → about <b class="up">${fmt(end)}</b> ${d} after ${L.length} round${L.length>1?'s':''} · <b>${fmt(half)}</b> if only half your orders fill · gold ${goldFmt(used)}`;
+  const end=L.at(-1).value,half=go(gold,0.5).at(-1).value,used=L.reduce((a,r)=>a+r.gold,0);
+  $('gsum').innerHTML=`<b>${about(budget)}</b> → about <b class="up">${about(end)}</b> ${d} after ${L.length} round${L.length>1?'s':''} · <b>${about(half)}</b> if only half your orders fill · gold ${goldFmt(used)}`;
   const facts=[];
   if(gold<Infinity){                                  // how long the gold lasts when every round takes the most profitable list
-    let left=gold,n=0;for(const r of go({gold:Infinity})){left-=r.gold;if(left<0)break;n++}
+    let left=gold,n=0;for(const r of go(Infinity)){left-=r.gold;if(left<0)break;n++}
     facts.push(n>=rounds?`Your gold covers all ${rounds} rounds.`:`Taking the most profitable flips every time, your gold runs out in <b>round ${n+1}</b>. The plan spreads it over ${rounds} rounds instead, about <b>${goldFmt(gold/rounds)}</b> each.`);
   }
   const top=ceiling(routes,Math.min(gold/rounds,maxGold),share);
-  if(top)facts.push(`Past about <b>${fmt(top.budget)}</b> ${d}, a bigger budget hardly earns more: a round tops out near <b>${fmt(top.profit)}</b> ${d}${Math.min(gold/rounds,maxGold)<Infinity?' with this much gold':''}.${budget>top.budget?' You are already past it.':''}`);
+  if(top)facts.push(`Past about <b>${num(Math.ceil(top.budget))}</b> ${d}, a bigger budget hardly earns more: a round tops out near <b>${fmt(top.profit)}</b> ${d}${Math.min(gold/rounds,maxGold)<Infinity?' with this much gold'+(end>top.budget?', which is why Put in stops growing':''):''}.${budget>top.budget?' You are already past it.':''}`);
   $('gfacts').innerHTML=facts.map(x=>`<li>${x}</li>`).join('');
   body('gflips',L[0].picks.map(p=>`<tr><td><div class="it">${icon(p.r.f.img,p.r.name,'i')}<span>${esc(p.r.name)}</span></div></td>
-    <td class="n">${fmt(p.used)} ${d}</td><td class="n">${fmt(p.limit)} ${d}</td><td class="n m">-${(p.push*100).toFixed(1)}%</td><td class="n">${goldFmt(p.gold)}</td><td class="n up">+${fmt(p.profit)} ${d}</td></tr>`).join(''));
-  body('grounds-t',L.map((r,i)=>`<tr><td>${i+1}</td><td class="n">${fmt(r.start)} ${d}</td><td class="n">${fmt(r.used)} ${d}</td><td class="n up">+${fmt(r.earned)} ${d}</td><td class="n">${goldFmt(r.gold)}</td><td class="n">${r.goldLeft===Infinity?'-':goldFmt(r.goldLeft)}</td></tr>`).join(''));
+    <td class="n">${amt(p.from)}<br><span class="sub">buy with ${num(p.sim.paid)} ${cur(p.r.f.b.id)}</span></td><td class="n">${num(Math.max(p.sim.paid,Math.floor(p.limit*R[p.r.f.b.id]/p.r.f.b.buy.x)*p.r.f.b.buy.x))} ${cur(p.r.f.b.id)}</td><td class="n m">-${(p.push*100).toFixed(1)}%</td><td class="n">${goldFmt(p.gold)}</td><td class="n up">+${fmt(p.profit)} ${d}</td></tr>`).join(''));
+  body('grounds-t',L.map((r,i)=>`<tr><td>${i+1}</td><td class="n">${amt(r.start)}</td><td class="n">${amt(r.from)}</td><td class="n up">+${fmt(r.earned)} ${d}</td><td class="n">${goldFmt(r.gold)}</td><td class="n">${r.goldLeft===Infinity?'-':goldFmt(r.goldLeft)}</td></tr>`).join(''));
   return L;
 }
 
@@ -541,7 +573,7 @@ function plan(){
     }
     if(best&&best.profit>0)rows.push(best);
   }
-  const G=growthPlan(totDiv,share);
+  const G=growthPlan(w,share);
   const maxG=$('pgold').value===''?Infinity:+$('pgold').value,minP=+$('pmin').value||0,hideUnk=$('punk').value,k=$('psort').value;
   const shown=rows.filter(r=>(r.goldKnown||maxG===Infinity)&&r.gold<=maxG&&r.profit>=minP&&(!hideUnk||r.goldKnown))
     .sort((a,b)=>(k==='gold'||k==='eff')&&a.goldKnown!==b.goldKnown?b.goldKnown-a.goldKnown:k==='gold'?a.gold-b.gold:b[k]-a[k]);
@@ -566,19 +598,9 @@ function plan(){
     }
     return out;
   };
-  // Round 1 of the growth plan as orders: the same flips and sizes, in whole-number steps from your wallet.
-  const fromGrowth=()=>{
-    const Wr={...w},out=[];
-    for(const {r:g,used} of G[0]?.picks||[]){
-      const r=simulate(g.f,Wr,used/Math.min(g.vb,g.vs)+1e-9);   // the share that comes to this size; swap change stays for the next flip
-      if(!r||r.profit<=0)continue;
-      out.push({r,used:val(Wr)-val(r.Wleft)});Object.assign(Wr,r.Wleft);
-    }
-    return out;
-  };
   const earns=l=>l.reduce((a,p)=>a+p.r.profit,0);
   const perGold=r=>r.goldKnown?r.eff:r.eff*1e-9;      // unknown fees go last
-  const by=[r=>r.pct,r=>r.profit,r=>r.eff],picks=$('plist').value==='grow'?fromGrowth():$('plist').value==='eff'?fill(perGold,perGold):by.flatMap(a=>by.map(b=>fill(a,b))).reduce((a,b)=>earns(b)>earns(a)?b:a);
+  const by=[r=>r.pct,r=>r.profit,r=>r.eff],picks=$('plist').value==='grow'?(G[0]?.picks||[]).map(p=>({r:p.sim,used:val(p.from)})):$('plist').value==='eff'?fill(perGold,perGold):by.flatMap(a=>by.map(b=>fill(a,b))).reduce((a,b)=>earns(b)>earns(a)?b:a);
   const P=picks.reduce((a,p)=>({used:a.used+p.used,profit:a.profit+p.r.profit,gold:a.gold+p.r.gold}),{used:0,profit:0,gold:0});
   let done={};try{done=JSON.parse(localStorage.getItem('poe2-done'))||{}}catch(e){}
   const ord=st=>`${st.a[0]} ${st.a[1]} <span class="eq">→</span> ${st.a[2]} ${st.a[3]}<span class="m"> ×${num(st.n)}</span>`;
@@ -588,7 +610,7 @@ function plan(){
       <td><div class="it">${icon(f.img,f.name,'i')}<span>${id}</span></div></td>
       <td><ol class="steps">${p.r.steps.map(st=>`<li><b>${st.k}</b> ${ord(st)}</li>`).join('')}</ol></td>
       <td class="n">${goldFmt(p.r.gold)}${p.r.goldKnown?'':' + ?'}</td>
-      <td class="n up">+${fmt(p.r.profit)} ${cur('divine')}</td></tr>`}).join('')}</tbody></table>`:$('plist').value==='grow'&&G.length?'Round 1 is too small to place as whole-number orders. Try more gold or fewer rounds.':'';
+      <td class="n up">+${fmt(p.r.profit)} ${cur('divine')}</td></tr>`}).join('')}</tbody></table>`:'';
   $('ptab').tBodies[0].innerHTML=shown.slice(0,15).map(r=>{const f=r.f;return `<tr>
     <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}<br><span class="sub">${f.streak>1?`Held ${f.streak} updates`:'New'} · ${CHK[f.check]}</span></span></div></td>
     <td><ol class="steps">${r.steps.map(st=>`<li>${st.t}<br><span class="sub">Ratio ${st.r} · gold ${st.unk||st.mine?`<input class="gfee" type="number" min="0" step="1" placeholder="fee?" title="Gold per item, as the exchange shows it in game. Clear it to remove your fee." data-n="${esc(st.nm)}"${st.mine?` value="${MYGOLD[st.nm]}"`:''}> per item${st.mine?` (${goldFmt(st.g)})`:''}`:goldFmt(st.g)}${st.left>0?` · ${st.left} left over`:''}${st.depth?` · ${st.depth}`:''}${st.keep>0?` · ${num(st.keep)} ${esc(CUR[st.ks].n)} kept`:''}</span></li>`).join('')}</ol></td>
