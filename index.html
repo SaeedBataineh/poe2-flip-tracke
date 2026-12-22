@@ -121,7 +121,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
     <div class="scroll"><table id="ptab"><thead><tr>
       <th>Item</th><th>Steps</th><th class="n" data-p="gold">Gold cost</th><th class="n" data-p="profit">Profit</th><th class="n" data-p="eff">Profit per 100k gold</th><th class="n" data-p="pct">Profit %</th>
     </tr></thead><tbody></tbody></table></div>
-    <p class="note">Gold: the exchange charges gold for each item you receive, taken from the game's own files (Divine 800, Chaos 160, Exalted 120 and so on). A few new league items aren't in those files yet. For those, a box appears in the Buy step: type the gold per item that the exchange shows you in game, and it is saved in this browser. Until you do, that part of the fee is not counted and those rows sort after fully known ones when you sort by best profit for the gold. Each row is a separate plan that uses up to your whole budget, so pick one or split your currency across a few. Swaps between Divine, Exalted and Chaos are real steps with their own ratio and gold, and profit is what you end up with in Divine compared with what you started with, at the current exchange rates. Order sizes are capped at the share you pick of the item's hourly volume (poe.ninja's average over the last 6 hours), so your orders can realistically fill.</p>
+    <p class="note">Gold: the exchange charges gold for each item you receive, taken from the game's own files (Divine 800, Chaos 160, Exalted 120 and so on). A few new league items aren't in those files yet. For those, a box appears in the Buy step: type the gold per item that the exchange shows you in game, and it is saved in this browser. Until you do, that part of the fee is not counted and those rows sort after fully known ones when you sort by best profit for the gold. Each row is a separate plan that uses up to your whole budget, so pick one or split your currency across a few. Swaps between Divine, Exalted and Chaos are real steps with their own ratio and gold, and profit is what you end up with in Divine compared with what you started with, at the current exchange rates. Order sizes are capped at the share you pick of the item's hourly volume (poe.ninja's average over the last 6 hours), so your orders can realistically fill. The shopping list splits your budget to earn the most in total, whatever the table is sorted by, and a gold limit covers the whole list.</p>
   </section>
 
   <section class="panel" id="flips">
@@ -131,13 +131,13 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
         <input id="q" type="search" placeholder="Search items" aria-label="Search items">
         <label>Category<select id="cat"><option value="">All</option></select></label>
         <label>Min volume (div/hour, 6h avg)<input id="minv" type="number" min="0" step="10" value="20"></label>
-        <label>Sort by<select id="rank"><option value="edge">Profit</option><option value="raw">Profit at Div/Ex rate</option><option value="liq">Volume</option><option value="p">Most likely to hold</option></select></label>
+        <label>Sort by<select id="rank"><option value="edge">Profit</option><option value="liq">Volume</option><option value="p">Most likely to hold</option></select></label>
         <label>Show<select id="held"><option value="">All flips</option><option value="2">Held 2+ updates in a row</option><option value="3">Held 3+ updates in a row</option></select></label>
         <label>Last hour<select id="chk"><option value="">Any</option><option value="ok" selected>Enough trades</option></select></label>
       </div>
     </div>
     <div class="scroll"><table id="ftab"><thead><tr>
-      <th>Item</th><th>Buy</th><th>Sell</th><th class="n">Profit</th><th class="n">At Div/Ex rate</th><th class="n">Gold per lot</th><th class="n" title="poe.ninja volume: Divine traded per hour, averaged over the last 6 hours">Volume /h</th><th class="n" title="Chance this flip still pays at the next poe.ninja update (a prediction)">Next hour</th><th title="How many poe.ninja updates in a row this flip has paid">Held</th><th title="Checked against GGG's record of the last hour: buy at the higher and sell at the lower of poe.ninja's price and the hour's average traded price, with at least 5 orders' worth traded on each side">Last hour</th>
+      <th>Item</th><th>Buy</th><th>Sell</th><th class="n">Profit</th><th class="n">Gold per lot</th><th class="n" title="poe.ninja volume: Divine traded per hour, averaged over the last 6 hours">Volume /h</th><th class="n" title="Chance this flip still pays on real trades 1 to 2 hours after the prices shown (a prediction)">Next hour</th><th title="How many poe.ninja updates in a row this flip has paid">Held</th><th title="Checked against GGG's record of the last hour: buy at the higher and sell at the lower of poe.ninja's price and the hour's average traded price, with at least 5 orders' worth traded on each side">Last hour</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="fmore" hidden>Show more</button>
     <p class="note" id="fnote"></p>
@@ -261,9 +261,8 @@ const num=x=>Math.round(x).toLocaleString();
 const pct=x=>(x>0?'+':'')+(x*100).toFixed(1)+'%';
 const icon=(path,alt,cls='s')=>path?`<img class="${cls}" src="${esc(IMG+path)}" alt="${esc(alt)}" title="${esc(alt)}" loading="lazy">`:'';
 const cur=id=>icon(CUR[id].i,CUR[id].n);
-const median=a=>{a=[...a].sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:null};
 
-let SNAPS=[],STK=null,D,items=[],flips=[],mkt=[],R,M,M1,fShown=PAGE,mShown=PAGE,sortK='vol',sortDir=-1;
+let SNAPS=[],STK=null,D,items=[],flips=[],mkt=[],R,fShown=PAGE,mShown=PAGE,sortK='vol',sortDir=-1;
 
 // The exchange only takes whole numbers on both sides. Find the smallest whole-number order
 // close to the market rate, rounding against you: pay more when buying, receive less when selling.
@@ -302,27 +301,21 @@ function lot(r,side){
 }
 
 window.poe2Lots={divLot,unitLot,lot,UNIT,MINLEG}; // investments.js orders by the same whole-number rules
-// What 1 Divine is worth inside item trades: median of (Exalted price / Divine price) across liquid items.
-function implied(field,list=items){
-  const out={divine:1};
-  for(const k of ['exalted','chaos']){
-    const xs=[];
-    for(const it of list){
-      const g=Object.fromEntries(it.pairs.map(p=>[p.id,p]));
-      if(g.divine&&g[k]&&Math.min(g.divine.vol,g[k].vol)>=20&&g.divine[field]&&g[k][field])xs.push(g[k][field]/g.divine[field]);
-    }
-    out[k]=median(xs);
-  }
-  return out;
+// What 1 Divine buys in Exalted and Chaos in one poe.ninja update, from its own Divine row. Profit is always
+// measured at these rates: they are what you pay to swap back, so they decide what you end up with.
+// (Valuing a Divine by item prices instead ranks flips that lose on the swap back; see scripts/ml/backtest.mjs.)
+function coreRates(list){
+  const g=Object.fromEntries((list.find(i=>i.name==='Divine Orb')?.pairs||[]).map(p=>[p.id,p.rate]));
+  return {divine:1,exalted:g.exalted,chaos:g.chaos};
 }
 
 function build(){
   items=D.i.map(([name,cat,value,vol,chg,ps,img])=>({name,cat,value,vol,chg,img,
     pairs:(ps||[]).map(([k,rate,v,h1])=>({id:KEY[k],rate,vol:v,h1}))}));
-  R={divine:1,...D.r};M=implied('rate');M1=implied('h1');
+  R={divine:1,...D.r};
   // Earlier poe.ninja updates (newest first), to see whether a flip held up over several updates.
   const past=SNAPS.map(sn=>{const its=sn.i.map(([name,ps])=>({name,pairs:ps.map(([k,rate,v])=>({id:KEY[k],rate,vol:v}))}));
-    return {M:implied('rate',its),by:Object.fromEntries(its.map(it=>[it.name,Object.fromEntries(it.pairs.map(p=>[p.id,p.rate]))]))}});
+    return {M:coreRates(its),by:Object.fromEntries(its.map(it=>[it.name,Object.fromEntries(it.pairs.map(p=>[p.id,p.rate]))]))}});
   // GGG's record of the last full hour: what each pair actually traded at on average (volume-weighted),
   // so a price set by one or two odd trades doesn't count as the price you'll get.
   const G={};
@@ -339,8 +332,7 @@ function build(){
     const routes=[];                                   // every buy-pair/sell-pair combination that looks profitable
     for(const b of ps)for(const s of ps){
       if(b===s||!b.buy||!s.sell)continue;
-      const edge=(s.sell.eff/M[s.id])/(b.buy.eff/M[b.id])-1;
-      const raw=(s.sell.eff/R[s.id])/(b.buy.eff/R[b.id])-1;
+      const edge=(s.sell.eff/R[s.id])/(b.buy.eff/R[b.id])-1;
       if(!(edge>0)||!isFinite(edge))continue;
       // Check against last hour's real trades: buy at the higher and sell at the lower of poe.ninja's
       // price and the hour's average, and need at least 5 orders' worth traded on each pair.
@@ -349,7 +341,7 @@ function build(){
       if(gb&&gs&&gb.vi>0&&gs.vi>0){
         const br=Math.max(b.rate,gb.vc/gb.vi),sr=Math.min(s.rate,gs.vc/gs.vi),bl=L(b)(br,'buy'),sl=L(s)(sr,'sell');
         if(!bl||!sl)continue;
-        edgeC=(sl.eff/M[s.id])/(bl.eff/M[b.id])-1;
+        edgeC=(sl.eff/R[s.id])/(bl.eff/R[b.id])-1;
         if(!(edgeC>0))continue;                         // only paid because of a few odd trades
         bC={...b,rate:br,buy:bl};sC={...s,rate:sr,sell:sl};
         check=gb.vi>=5*bl.y&&gs.vi>=5*sl.y&&gb.vc/R[b.id]>=1&&gs.vc/R[s.id]>=1?'ok':'thin';
@@ -362,12 +354,12 @@ function build(){
         streak++;
       }
       if(STK&&STK.t===D.t)streak=Math.max(streak,STK.r[`${it.name}|${b.id}|${s.id}`]||0);   // running count, no upper limit
-      routes.push({b:bC,s:sC,gb,gs,edge:edgeC,edgeNinja:edge,check,raw:(sC.sell.eff/R[s.id])/(bC.buy.eff/R[b.id])-1,streak,held:streak>=2,liq:Math.min(b.vol,s.vol)});
+      routes.push({b:bC,s:sC,gb,gs,edge:edgeC,check,streak,held:streak>=2,liq:Math.min(b.vol,s.vol)});
     }
     if(!routes.length)continue;
-    routes.sort((x,y)=>y.edge-x.edge);
+    routes.sort((x,y)=>(y.check==='ok')-(x.check==='ok')||y.edge-x.edge);   // a thin route never hides one with enough trades
     // The Flips table shows the best route; My Budget tries them all at the real pair rates.
-    const p=window.poe2ML?.chance(routes[0],it,past,M)??null;    // ml.js: chance the best route still pays next update
+    const p=window.poe2ML?.chance(routes[0],it,past,R)??null;    // ml.js: chance the best route still pays when you trade it
     flips.push({...routes[0],routes,name:it.name,cat:it.cat,img:it.img,p});
   }
 }
@@ -380,15 +372,14 @@ function header(){
   const t=new Date(D.t);
   $('updated').textContent='';
   tick();
-  const top=[...flips].filter(f=>f.liq>=50&&f.edge<=0.6&&f.held).sort((a,c)=>c.edge-a.edge)[0];
+  const top=[...flips].filter(f=>f.liq>=50&&f.check==='ok'&&f.held).sort((a,c)=>c.edge-a.edge)[0];
   const stat=(label,val)=>`<div class="stat"><span class="l">${esc(label)}</span><b>${val}</b></div>`;
   shareData();
   $('stats').innerHTML=[
     top?stat('Best flip',`${icon(top.img,top.name)}<span class="up">${pct(top.edge)}</span>`):'',
-    stat('Divine price',`1 ${cur('divine')} = ${fmt(R.exalted)} ${cur('exalted')}`),
-    stat('Divine in item trades',`1 ${cur('divine')} ≈ ${fmt(M.exalted)} ${cur('exalted')}`)
+    stat('Divine price',`1 ${cur('divine')} = ${fmt(R.exalted)} ${cur('exalted')}`)
   ].join('');
-  $('fnote').textContent=`Profit compares what you pay and receive after rounding to whole numbers, using the rate item trades put on a Divine (about ${fmt(M.exalted)} Exalted). The Divine/Exalted pair itself trades at ${fmt(R.exalted)}, which is why "At Div/Ex rate" differs. Prices are poe.ninja daily averages, not the live order book, and "Gold per lot" is the fee for one buy order plus one sell order ("+ ?" means the item's fee is unknown). Check the ratio in game and start with a small batch.`;
+  $('fnote').textContent=`Profit is what you end up with after buying, selling and swapping back at the Divine rate (1 Divine = ${fmt(R.exalted)} Exalted), with every order rounded to whole numbers. It doesn't include gold. Prices are averages of recent trades, not the live order book. "Gold per lot" is the fee for one buy order plus one sell order ("+ ?" means the item's fee is unknown). Check the ratio in game and start with a small batch.`;
 }
 
 // Gold for one buy order plus one sell order: you pay gold for what you receive.
@@ -397,20 +388,22 @@ const CHK={ok:'Enough trades',thin:'Thin',none:'Not checked'};
 const heldTxt=f=>f.streak>1?`${f.streak} updates`:'New';
 const rateCell=(x,a,y,b)=>`<span class="rate">${x} ${a}<span class="eq">→</span>${y} ${b}</span>`;
 
+// Above 60% is usually a bad price, unless last hour's trades back it up. Backed-up ones paid 99% of the time.
+const believable=f=>f.edge<=0.6||f.check==='ok';
+
 function drawFlips(){
   const q=$('q').value.trim().toLowerCase(),cat=$('cat').value,minv=+$('minv').value||0,k=$('rank').value,held=$('held').value;
-  const rows=flips.filter(f=>(!q||f.name.toLowerCase().includes(q))&&(!cat||f.cat===cat)&&f.liq>=minv&&f.edge<=0.6&&f.streak>=(+held||1)&&(!$('chk').value||f.check===$('chk').value)).sort((a,c)=>(c[k]??-1)-(a[k]??-1)||c.edge-a.edge);
+  const rows=flips.filter(f=>(!q||f.name.toLowerCase().includes(q))&&(!cat||f.cat===cat)&&f.liq>=minv&&believable(f)&&f.streak>=(+held||1)&&(!$('chk').value||f.check===$('chk').value)).sort((a,c)=>(c[k]??-1)-(a[k]??-1)||c.edge-a.edge);
   $('ftab').tBodies[0].innerHTML=rows.slice(0,fShown).map(f=>`<tr>
     <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}</span></div></td>
     <td>${rateCell(f.b.buy.x,cur(f.b.id),f.b.buy.y,icon(f.img,f.name))}</td>
     <td>${rateCell(f.s.sell.y,icon(f.img,f.name),f.s.sell.x,cur(f.s.id))}</td>
     <td class="n up">${pct(f.edge)}</td>
-    <td class="n ${f.raw>0?'m':'down'}">${pct(f.raw)}</td>
     <td class="n">${flipGold(f)}</td>
     <td class="n">${fmt(f.liq)} ${cur('divine')}</td>
     <td class="n ${f.p==null?'m':f.p>=0.6?'up':f.p<0.4?'down':''}">${f.p==null?'-':Math.round(f.p*100)+'%'}</td>
     <td class="m">${heldTxt(f)}</td>
-    <td class="m">${CHK[f.check]}</td></tr>`).join('')||'<tr><td colspan="10" class="m">No flips match these filters.</td></tr>';
+    <td class="m">${CHK[f.check]}</td></tr>`).join('')||'<tr><td colspan="9" class="m">No flips match these filters.</td></tr>';
   $('fcount').textContent=`${rows.length} flips`;
   $('fmore').hidden=rows.length<=fShown;
 }
@@ -488,7 +481,7 @@ function plan(){
   for(const f of flips){
     let best=null;
     for(const rt of f.routes){
-      if(rt.edge>0.6||rt.liq<10||rt.check==='thin')continue;
+      if(!believable(rt)||rt.liq<10||rt.check==='thin')continue;
       const r=simulate({...f,...rt},w,share);
       if(r&&(!best||r.profit>best.profit))best=r;
     }
@@ -497,18 +490,26 @@ function plan(){
   const maxG=$('pgold').value===''?Infinity:+$('pgold').value,minP=+$('pmin').value||0,hideUnk=$('punk').value,k=$('psort').value;
   const shown=rows.filter(r=>(r.goldKnown||maxG===Infinity)&&r.gold<=maxG&&r.profit>=minP&&(!hideUnk||r.goldKnown))
     .sort((a,b)=>(k==='gold'||k==='eff')&&a.goldKnown!==b.goldKnown?b.goldKnown-a.goldKnown:k==='gold'?a.gold-b.gold:b[k]-a[k]);
-  // Split the budget: take flips in the order shown, each sized to what its market can take, until the money runs out.
-  const Wr={...w},picks=[];
-  // Only flips checked against last hour's trades, and at most 40% of the budget in any one of them.
-  for(const r0 of shown){
-    if(picks.length>=10||val(Wr)<0.5)break;
-    if(r0.f.check!=='ok')continue;
-    const k=Math.min(1,0.4*totDiv/val(Wr)),Wl={divine:Wr.divine*k,exalted:Wr.exalted*k,chaos:Wr.chaos*k};
-    const r=simulate(r0.f,Wl,share);
-    if(!r||r.profit<=0)continue;
-    for(const c of ['divine','exalted','chaos'])Wr[c]-=Wl[c]-r.Wleft[c];
-    picks.push({r,used:val(Wl)-val(r.Wleft)});
-  }
+  // Split the budget over up to 10 flips, each sized to what its market can take. Only flips checked against
+  // last hour's trades, and at most 40% of the budget in any one. A small budget does best on the highest
+  // profit %, a big one on the most profit per flip, a gold limit on profit per gold: try each order and
+  // keep the list that earns the most.
+  const okRows=flips.map(f=>({f,rs:f.routes.filter(rt=>rt.check==='ok'&&rt.liq>=10).map(rt=>simulate({...f,...rt},w,share)).filter(r=>r&&r.profit>0&&r.profit>=minP&&(r.goldKnown||(maxG===Infinity&&!hideUnk)))}));
+  const fill=key=>{
+    const Wr={...w},out=[];let gold=0;
+    const order=okRows.map(o=>o.rs.reduce((a,r)=>!a||key(r)>key(a)?r:a,null)).filter(Boolean).sort((a,b)=>key(b)-key(a));
+    for(const r0 of order){
+      if(out.length>=10||val(Wr)<0.5)break;
+      const k=Math.min(1,0.4*totDiv/val(Wr)),Wl={divine:Wr.divine*k,exalted:Wr.exalted*k,chaos:Wr.chaos*k};
+      const r=simulate(r0.f,Wl,share);
+      if(!r||r.profit<=0||r.profit<minP||gold+r.gold>maxG)continue;
+      for(const c of ['divine','exalted','chaos'])Wr[c]-=Wl[c]-r.Wleft[c];
+      gold+=r.gold;out.push({r,used:val(Wl)-val(r.Wleft)});
+    }
+    return out;
+  };
+  const earns=l=>l.reduce((a,p)=>a+p.r.profit,0);
+  const picks=[r=>r.pct,r=>r.profit,r=>r.eff].map(fill).reduce((a,b)=>earns(b)>earns(a)?b:a);
   const P=picks.reduce((a,p)=>({used:a.used+p.used,profit:a.profit+p.r.profit,gold:a.gold+p.r.gold}),{used:0,profit:0,gold:0});
   let done={};try{done=JSON.parse(localStorage.getItem('poe2-done'))||{}}catch(e){}
   const ord=st=>`${st.a[0]} ${st.a[1]} <span class="eq">→</span> ${st.a[2]} ${st.a[3]}<span class="m"> ×${num(st.n)}</span>`;
@@ -671,7 +672,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 </script>
 <script src="investments.js?v=12" defer></script>
 <script src="timing.js?v=3" defer></script>
-<script src="ml-features.js?v=1" defer></script>
-<script src="ml.js?v=5" defer></script>
+<script src="ml-features.js?v=2" defer></script>
+<script src="ml.js?v=6" defer></script>
 </body>
 </html>

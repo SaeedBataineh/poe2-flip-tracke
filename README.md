@@ -8,6 +8,10 @@ A static page that ranks Path of Exile 2 currency exchange flips for the Conquer
 
 To refresh right away, open the Actions tab, pick "Refresh prices" and click "Run workflow".
 
+## Does the ranking pay?
+
+`scripts/ml/backtest.mjs` replays every hour of the league: it rebuilds the flips the page would have shown and prices them at what really traded 2 to 3 hours later. It runs with the daily Predictions workflow and prints its results in the log. Check it before changing how flips are ranked.
+
 ## Setup
 
 1. Push this folder to a public repository. GitHub Pages on a free account needs a public repo.

@@ -3,18 +3,59 @@ on:
   push:
     branches: [claude/project-thread-q1q8ce]
 permissions:
-  contents: read
+  contents: write
 jobs:
-  bt:
+  train:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: {node-version: 20}
-      - uses: actions/cache/restore@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy==2.2.6 scikit-learn==1.7.2
+      - name: Restore downloaded history
+        uses: actions/cache/restore@v4
         with:
           path: ml-cache
-          key: ml-cache-none
+          key: ml-cache-${{ github.run_id }}
           restore-keys: ml-cache-
-      - run: ls -la ml-cache; node scripts/ml/fetch-hourly.mjs
-      - run: node scripts/ml/backtest.mjs
+      - name: Item names for GGG's game ids
+        run: |
+          mkdir -p ml-cache
+          curl -sf --max-time 60 -A 'poe2-flip-tracker (daily model training)' https://repoe-fork.github.io/poe2/base_items.json -o ml-cache/repoe-base-items.json || echo "RePoE unavailable; using the other name sources"
+      - name: GGG hourly exchange history
+        run: node scripts/ml/fetch-hourly.mjs
+      - name: poe.ninja daily history (past leagues and this one)
+        run: node scripts/ml/fetch-daily.mjs
+      - name: Save downloaded history
+        if: false
+        uses: actions/cache/save@v4
+        with:
+          path: ml-cache
+          key: ml-cache-${{ github.run_id }}
+      - name: Replay past flips
+        run: node scripts/ml/build-rows.mjs
+      # Only prints results, to see in the log whether the page's ranking still pays
+      - name: Backtest the flip ranking
+        continue-on-error: true
+        run: node scripts/ml/backtest.mjs
+      - name: Train and predict
+        run: python scripts/ml/train.py
+      - name: Commit ml.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add ml.json
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Update predictions"
+          # Only this job writes ml.json, so if it changed meanwhile, this run's version wins.
+          for i in 1 2 3 4; do
+            if git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME"; then git push -q origin HEAD:"$GITHUB_REF_NAME" && exit 0
+            else git rebase --abort 2>/dev/null || true; fi
+            sleep $((i*5))
+          done
+          exit 1

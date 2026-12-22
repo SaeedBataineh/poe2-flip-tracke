@@ -1,5 +1,5 @@
 // Predictions: the three models trained every day by scripts/ml/train.py (see ml.json).
-// 1. Flip survival: the chance each flip in Top Flips still pays at the next poe.ninja update.
+// 1. Flip survival: the chance each flip in Top Flips still pays when you trade it, 1-2 hours after the prices shown.
 // 2. Price forecasts: each item's Divine price 3 and 7 days ahead, with a likely range.
 // 3. Unusual moves: items whose latest update moved far more than usual, or trade far more than usual.
 // Everything here is a prediction from past data, not a promise; the page says how well each model tested.
@@ -49,9 +49,9 @@ function survivalNote(){
     // reliability: [from, share that held, count] per band of predicted chance
     const band=(lo,hi)=>{let n=0,k=0;for(const [f,h,c] of e.reliability||[])if(f>=lo&&f<hi&&h!=null){n+=c;k+=h*c}return n?{p:k/n,n}:null};
     const low=band(0,0.8),high=band(0.95,2);
-    el.innerHTML=`<b>Next hour</b> is a machine-learning estimate (gradient-boosted trees) of the chance the flip still pays at the next poe.ninja update. It learned from ${S.rows.toLocaleString()} flips replayed with this page's own rules over the last ${days} days of GGG's hourly exchange history, which is what poe.ninja's prices are built from. Most flips here last more than an hour, so most scores are high; the low ones are the warning. Tested on the latest quarter of those hours, which it never trained on: ${[low?`flips it scored under 80% still paid only ${pp(low.p)} of the time`:'',high?`flips it scored over 95% paid ${pp(high.p)} of the time`:''].filter(Boolean).join(', while ')||'see the scores'} (all flips: ${pp(e.base_rate)}). It sorts flips better than the "held N updates" count (${e.model.auc} vs ${e.heuristic.auc} on a scale where 0.5 is guessing). A prediction, not a guarantee.`;
+    el.innerHTML=`<b>Next hour</b> is a machine-learning estimate (gradient-boosted trees) of the chance the flip still pays on what really trades 1 to 2 hours after the prices shown. It learned from ${S.rows.toLocaleString()} flips replayed with this page's own rules over the last ${days} days of GGG's hourly exchange history, which is what poe.ninja's prices are built from. Most flips last, so most scores are high; the low ones are the warning. Tested on the latest quarter of those hours, which it never trained on: ${[low?`flips it scored under 80% still paid only ${pp(low.p)} of the time`:'',high?`flips it scored over 95% paid ${pp(high.p)} of the time`:''].filter(Boolean).join(', while ')||'see the scores'} (all flips: ${pp(e.base_rate)}). It sorts flips better than the "held N updates" count (${e.model.auc} vs ${e.heuristic.auc} on a scale where 0.5 is guessing). A prediction, not a guarantee.`;
   }else{
-    el.innerHTML=`<b>Next hour</b> is an estimate from how often past flips with the same streak and profit still paid at the next update (${pp(S.heuristic?.overall)} overall). The machine-learning model isn't used yet: ${esc(S.why||'not enough data')}.`;
+    el.innerHTML=`<b>Next hour</b> is an estimate from how often past flips with the same streak and profit still paid 2 hours later (${pp(S.heuristic?.overall)} overall). The machine-learning model isn't used yet: ${esc(S.why||'not enough data')}.`;
   }
 }
 
