@@ -42,6 +42,7 @@
         const used = Math.floor(most / x.r.lot + 1e-9) * x.r.lot;  // whole orders only
         if (!(used > 0)) continue;
         const profit = used * net(x.r, used), g = used * x.r.gold;
+        if (profit < 0.01) continue;                                // not worth placing the orders
         seen.add(x.r.name); out.picks.push({ r: x.r, used, profit, gold: g, push: push(x.r, used), limit: limit(x.r, share) });
         out.profit += profit; out.gold += g; out.used += used;
       }
