@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { loadHourly, nameMapper, snapshotAt } from './hourly-lib.mjs';
 import { CORE, GOLD, MINLEG, implied, lotFor, median } from './pagelogic.mjs';
+import '../../growth.js';
 
 const H = 3600, root = new URL('../../', import.meta.url);
 const current = JSON.parse(readFileSync(new URL('data.json', root), 'utf8'));
@@ -46,7 +47,9 @@ function replay(lag) {
         const fee = GOLD[it.name], n = R[b.id] / bl.eff; // items bought with 1 Divine
         rows.push({
           name: it.name, liq: Math.min(b.vol, s.vol), profit, itemRate, lot: bl.x / R[b.id],
+          loopLot: Math.ceil(sl.y / bl.y) * bl.x / R[b.id], // enough for one sell order too
           cap: Math.min(gb.vi, gs.vi) * bl.eff / R[b.id],            // Divine's worth traded last hour on the thinner side
+          vb: gb.vi * bl.eff / R[b.id], vs: gs.vi * bl.eff / R[b.id], // the same for each side
           // gold for 1 Divine through the whole loop, like loopGold() in index.html; null: the item's fee is unknown
           gold: fee == null ? null : (b.id === 'divine' ? 0 : R[b.id] * goldFor(b.id)) + n * fee + n * sl.eff * goldFor(s.id) + (s.id === 'divine' ? 0 : (1 + profit) * goldFor('divine')),
           real: B && S ? (S / RS[s.id]) / (B / RB[b.id]) - 1 : null, // null: one side stopped trading
@@ -132,4 +135,26 @@ for (const vol of [20, 50]) for (const [n, k] of [['profit %', r => r.profit], [
 for (const budget of [5, 20, 100, 500]) for (const [n, f] of [['most profit', rows => bestList(rows, budget)], ['best for the gold', rows => list(rows, budget, known, eff)]]) {
   const ls = span.map(t => f(byHour.get(t))), e = mean(ls.map(l => total(l, 'real'))), g = mean(ls.map(goldOf));
   console.log(`${String(budget).padStart(4)} div list  ${n.padEnd(18)} earned ${e.toFixed(2).padStart(6)} div  gold ${Math.round(g / 1e3)}k  per 100k ${(e / g * 1e5).toFixed(2)} div`);
+}
+
+// The growth plan (growth.js), started at every third hour and run for 12 rounds of 2 hours: buy in one hour, sell in
+// the next, reinvest. Each round picks from the flips shown then, and earns what they really traded at minus the
+// plan's own estimate of the price push. "planned" is what the page would have promised at the start.
+console.log('\nGrowth plan, 12 rounds, 10% of the last hour');
+const { grow, ceiling } = globalThis.poe2Growth;
+const ROUNDS = 12, SHARE = 0.1;
+const routesFor = new Map(span.map(t => [t, byHour.get(t).filter(r => r.liq >= 10 && r.profit > 0 && r.gold != null).map(r => ({ ...r, edge: r.profit, lot: r.loopLot }))]));
+const starts = span.filter((t, i) => i % 3 === 0 && Array.from({ length: ROUNDS }, (_, k) => routesFor.has(t + 2 * k * H)).every(Boolean));
+const paid = extra => p => p.used * ((p.r.real ?? 0) - extra * p.push);
+const q = (a, p) => [...a].sort((x, y) => x - y)[Math.floor(p * (a.length - 1))];
+const endOf = (l, budget) => l.length ? l.at(-1).end : budget;
+for (const budget of [5, 20, 100, 500]) for (const gold of [5e5, 2e6, 1e7]) {
+  const run = o => starts.map(t => endOf(grow({ routesAt: i => routesFor.get(t + 2 * i * H), budget, gold, rounds: ROUNDS, share: SHARE, settle: paid(1), ...o }), budget));
+  const plan = starts.map(t => endOf(grow({ routesAt: () => routesFor.get(t), budget, gold, rounds: ROUNDS, share: SHARE }), budget));
+  const real = run({}), f = a => median(a).toFixed(0).padStart(5);
+  console.log(`${String(budget).padStart(4)} div ${String(gold / 1e6).padStart(4)}M gold  planned ${f(plan)}  ended ${f(real)} (${q(real, 0.1).toFixed(0)} to ${q(real, 0.9).toFixed(0)})  gain vs planned ${median(real.map((x, i) => (x - budget) / (plan[i] - budget))).toFixed(2)}  push x3 ${f(run({ settle: paid(3) }))}  half filled ${f(run({ settle: p => paid(1)(p) / 2 }))}  gold 2x faster ${f(run({ pace: 2 }))}  all gold at once ${f(run({ pace: 99 }))}`);
+}
+for (const share of [0.05, 0.1, 0.25]) for (const gold of [2e5, 1e6, Infinity]) {
+  const c = starts.map(t => ceiling(routesFor.get(t), gold, share)).filter(Boolean);
+  console.log(`budget that earns 90% of the most possible, share ${share}, ${gold / 1e6}M gold a round: median ${median(c.map(x => x.budget)).toFixed(0)} div (${q(c.map(x => x.budget), 0.1).toFixed(0)} to ${q(c.map(x => x.budget), 0.9).toFixed(0)}), most ${median(c.map(x => x.profit)).toFixed(1)} div a round`);
 }
