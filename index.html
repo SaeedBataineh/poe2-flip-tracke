@@ -60,6 +60,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
 .wallet input{width:110px}
 .tot{color:var(--mute);font-size:13px}
 .tot b{color:var(--ink);font-weight:600}
+#ftab th,#ftab td{padding-left:12px;padding-right:12px}
 #ptab td{white-space:normal}
 #ptab td.n{white-space:nowrap}
 .steps{margin:0;padding-left:18px;display:grid;gap:6px}
@@ -138,7 +139,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       </div>
     </div>
     <div class="scroll"><table id="ftab"><thead><tr>
-      <th>Item</th><th>Buy</th><th>Sell</th><th class="n">Profit</th><th class="n">Gold per lot</th><th class="n" title="Divine earned for each 100k gold, counting the whole loop: swap, buy, sell and swap back to Divine">Profit per 100k gold</th><th class="n" title="Divine traded per hour, averaged over the last 6 hours">Volume /h</th><th class="n" title="Chance this flip still pays on real trades in the hour after the prices shown (a prediction)">Next hour</th><th title="How many hourly updates in a row this flip has paid">Held</th><th title="Checked against GGG's record of the last hour: buy at the higher and sell at the lower of poe.ninja's price and the hour's average traded price, with at least 5 orders' worth traded on each side">Last hour</th>
+      <th>Item</th><th>Buy</th><th>Sell</th><th class="n">Profit</th><th class="n" title="Divine earned for each 100k gold, counting the whole loop: swap, buy, sell and swap back to Divine">Profit per 100k gold</th><th class="n" title="Divine traded per hour, averaged over the last 6 hours">Volume /h</th><th class="n" title="Chance this flip still pays on real trades in the hour after the prices shown (a prediction)">Next hour</th><th title="How many hourly updates in a row this flip has paid">Held</th><th title="Checked against GGG's record of the last hour: buy at the higher and sell at the lower of poe.ninja's price and the hour's average traded price, with at least 5 orders' worth traded on each side">Last hour</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="fmore" hidden>Show more</button>
     <p class="note" id="fnote"></p>
@@ -382,7 +383,7 @@ function header(){
     top?stat('Best flip',`${icon(top.img,top.name)}<span class="up">${pct(top.edge)}</span>`):'',
     stat('Divine price',`1 ${cur('divine')} = ${fmt(R.exalted)} ${cur('exalted')}`)
   ].join('');
-  $('fnote').textContent=`Profit is what you end up with after buying, selling and swapping back at the Divine rate (1 Divine = ${fmt(R.exalted)} Exalted), with every order rounded to whole numbers. It doesn't include gold. Prices are averages of the last 6 hours of trades, updated right after each hour ends, not the live order book. "Gold per lot" is the fee for one buy order plus one sell order ("+ ?" means the item's fee is unknown). "Profit per 100k gold" is what the whole loop earns for its gold, swaps included, so it favours flips that don't burn much; "≤" means the item's own fee is missing and the real number is lower. Check the ratio in game and start with a small batch.`;
+  $('fnote').textContent=`Profit is what you end up with after buying, selling and swapping back at the Divine rate (1 Divine = ${fmt(R.exalted)} Exalted), with every order rounded to whole numbers. It doesn't include gold. Prices are averages of the last 6 hours of trades, updated right after each hour ends, not the live order book. "Profit per 100k gold" is what the whole loop earns for its gold, swaps included, so it favours flips that don't burn much; "≤" means the item's own fee is missing and the real number is lower. The gold per lot under it is the fee for one buy order plus one sell order ("+ ?" means the item's fee is unknown). Check the ratio in game and start with a small batch.`;
 }
 
 // Gold for taking 1 Divine through the whole loop: swap into the buy currency, buy, sell, swap back. known: false
@@ -410,12 +411,11 @@ function drawFlips(){
     <td>${rateCell(f.b.buy.x,cur(f.b.id),f.b.buy.y,icon(f.img,f.name))}</td>
     <td>${rateCell(f.s.sell.y,icon(f.img,f.name),f.s.sell.x,cur(f.s.id))}</td>
     <td class="n up">${pct(f.edge)}</td>
-    <td class="n">${flipGold(f)}</td>
-    <td class="n">${f.gold.known?'':'≤ '}${fmt(f.eff)} ${cur('divine')}</td>
+    <td class="n">${f.gold.known?'':'≤ '}${fmt(f.eff)} ${cur('divine')}<br><span class="sub">${flipGold(f)} per lot</span></td>
     <td class="n">${fmt(f.liq)} ${cur('divine')}</td>
     <td class="n ${f.p==null?'m':f.p>=0.6?'up':f.p<0.4?'down':''}">${f.p==null?'-':Math.round(f.p*100)+'%'}</td>
     <td class="m">${heldTxt(f)}</td>
-    <td class="m">${CHK[f.check]}</td></tr>`).join('')||'<tr><td colspan="10" class="m">No flips match these filters.</td></tr>';
+    <td class="m">${CHK[f.check]}</td></tr>`).join('')||'<tr><td colspan="9" class="m">No flips match these filters.</td></tr>';
   $('fcount').textContent=`${rows.length} flips`;
   $('fmore').hidden=rows.length<=fShown;
 }
