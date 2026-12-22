@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PoE2 Flip Tracker - Conquerors of Wraeclast</title>
-<meta name="description" content="Path of Exile 2 currency exchange flips for Conquerors of Wraeclast, ranked by profit using poe.ninja prices.">
+<meta name="description" content="Path of Exile 2 currency exchange flips for Conquerors of Wraeclast, ranked by profit using the game's own hourly trade data.">
 <link rel="icon" href="https://assets.poe.ninja/poe2/items/stackablecurrency/currencymodvalues.webp">
 <style>
 :root{--bg:#09090b;--panel:#18181b;--row:#1f1f23;--line:#27272a;--edge:rgba(110,185,247,.35);--ink:#fff;--mute:rgba(255,255,255,.6);--dim:rgba(255,255,255,.4);--blue:#6eb9f7;--up:#4ade80;--down:#f87171;color-scheme:dark}
@@ -60,6 +60,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
 .wallet input{width:110px}
 .tot{color:var(--mute);font-size:13px}
 .tot b{color:var(--ink);font-weight:600}
+#ftab th,#ftab td{padding-left:12px;padding-right:12px}
 #ptab td{white-space:normal}
 #ptab td.n{white-space:nowrap}
 .steps{margin:0;padding-left:18px;display:grid;gap:6px}
@@ -113,6 +114,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
     <div class="note tot" id="ptot"></div>
     <div class="tot" id="pplan" style="padding:4px 18px 10px"></div>
     <div class="pf">
+      <label>Shopping list<select id="plist"><option value="eff">Best profit for the gold</option><option value="profit">Most profit, any gold</option></select></label>
       <label>Max gold cost<input id="pgold" type="number" min="0" step="10000" placeholder="Any"></label>
       <label>Min profit (div)<input id="pmin" type="number" min="0" step="0.1" placeholder="Any"></label>
       <label>Gold cost unknown<select id="punk"><option value="">Include</option><option value="1">Hide</option></select></label>
@@ -121,7 +123,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
     <div class="scroll"><table id="ptab"><thead><tr>
       <th>Item</th><th>Steps</th><th class="n" data-p="gold">Gold cost</th><th class="n" data-p="profit">Profit</th><th class="n" data-p="eff">Profit per 100k gold</th><th class="n" data-p="pct">Profit %</th>
     </tr></thead><tbody></tbody></table></div>
-    <p class="note">Gold: the exchange charges gold for each item you receive, taken from the game's own files (Divine 800, Chaos 160, Exalted 120 and so on). A few new league items aren't in those files yet. For those, a box appears in the Buy step: type the gold per item that the exchange shows you in game, and it is saved in this browser. Until you do, that part of the fee is not counted and those rows sort after fully known ones when you sort by best profit for the gold. Each row is a separate plan that uses up to your whole budget, so pick one or split your currency across a few. Swaps between Divine, Exalted and Chaos are real steps with their own ratio and gold, and profit is what you end up with in Divine compared with what you started with, at the current exchange rates. Order sizes are capped at the share you pick of the item's hourly volume (poe.ninja's average over the last 6 hours), so your orders can realistically fill. The shopping list splits your budget to earn the most in total, whatever the table is sorted by, and a gold limit covers the whole list.</p>
+    <p class="note">Gold: the exchange charges gold for each item you receive, taken from the game's own files (Divine 800, Chaos 160, Exalted 120 and so on). A few new league items aren't in those files yet. For those, a box appears in the Buy step: type the gold per item that the exchange shows you in game, and it is saved in this browser. Until you do, that part of the fee is not counted and those rows sort after fully known ones when you sort by best profit for the gold. Each row is a separate plan that uses up to your whole budget, so pick one or split your currency across a few. Swaps between Divine, Exalted and Chaos are real steps with their own ratio and gold, and profit is what you end up with in Divine compared with what you started with, at the current exchange rates. Order sizes are capped at the share you pick of the item's hourly volume, so your orders can realistically fill. The shopping list picks the flips that earn the most for their gold. That can leave part of a big budget unused; switch it to Most profit to put more of the budget to work for a lot more gold. A gold limit covers the whole list.</p>
   </section>
 
   <section class="panel" id="flips">
@@ -131,13 +133,13 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
         <input id="q" type="search" placeholder="Search items" aria-label="Search items">
         <label>Category<select id="cat"><option value="">All</option></select></label>
         <label>Min volume (div/hour, 6h avg)<input id="minv" type="number" min="0" step="10" value="20"></label>
-        <label>Sort by<select id="rank"><option value="edge">Profit</option><option value="liq">Volume</option><option value="p">Most likely to hold</option></select></label>
+        <label>Sort by<select id="rank"><option value="eff">Best profit for the gold</option><option value="edge">Profit %</option><option value="liq">Volume</option><option value="p">Most likely to hold</option></select></label>
         <label>Show<select id="held"><option value="">All flips</option><option value="2">Held 2+ updates in a row</option><option value="3">Held 3+ updates in a row</option></select></label>
         <label>Last hour<select id="chk"><option value="">Any</option><option value="ok" selected>Enough trades</option></select></label>
       </div>
     </div>
     <div class="scroll"><table id="ftab"><thead><tr>
-      <th>Item</th><th>Buy</th><th>Sell</th><th class="n">Profit</th><th class="n">Gold per lot</th><th class="n" title="poe.ninja volume: Divine traded per hour, averaged over the last 6 hours">Volume /h</th><th class="n" title="Chance this flip still pays on real trades 1 to 2 hours after the prices shown (a prediction)">Next hour</th><th title="How many poe.ninja updates in a row this flip has paid">Held</th><th title="Checked against GGG's record of the last hour: buy at the higher and sell at the lower of poe.ninja's price and the hour's average traded price, with at least 5 orders' worth traded on each side">Last hour</th>
+      <th>Item</th><th>Buy</th><th>Sell</th><th class="n">Profit</th><th class="n" title="Divine earned for each 100k gold, counting the whole loop: swap, buy, sell and swap back to Divine">Profit per 100k gold</th><th class="n" title="Divine traded per hour, averaged over the last 6 hours">Volume /h</th><th class="n" title="Chance this flip still pays on real trades in the hour after the prices shown (a prediction)">Next hour</th><th title="How many hourly updates in a row this flip has paid">Held</th><th title="Checked against GGG's record of the last hour: buy at the higher and sell at the lower of poe.ninja's price and the hour's average traded price, with at least 5 orders' worth traded on each side">Last hour</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="fmore" hidden>Show more</button>
     <p class="note" id="fnote"></p>
@@ -149,7 +151,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
     <div class="scroll"><table id="ltab"><thead><tr>
       <th>Loop</th><th>Steps for 10 Divine</th><th class="n">Gold cost</th><th class="n">Profit</th><th class="n">Profit %</th>
     </tr></thead><tbody></tbody></table></div>
-    <p class="note">Uses the current pair rates on poe.ninja, which are averages for the hour. Your orders may fill a little better or worse. Each loop only pays off if all three orders fill near these ratios.</p>
+    <p class="note">Uses the current pair rates, which are averages of the last 6 hours of trades. Your orders may fill a little better or worse. Each loop only pays off if all three orders fill near these ratios.</p>
     <div class="bar" style="margin-top:22px"><div><h2>Spread Trades</h2><div class="sub" id="scount"></div></div>
       <div class="filters">
         <label>Min traded per hour (div)<input id="smin" type="number" min="0" step="1" value="5"></label>
@@ -159,7 +161,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       <th>Item</th><th>Post a buy at</th><th>Post a sell at</th><th class="n">Spread</th><th class="n">Gold per lot</th><th class="n">Traded last hour</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="smore" hidden>Show more</button>
-    <p class="note">From GGG's own exchange history: the lowest and highest ratio each pair actually traded at during the last full hour. Post a buy order at the low and a sell order at the high on the same pair, and wait for both to fill. Lows and highs far from poe.ninja's price are left out as one-off trades, and pairs that trade a lot are the safest. Ratios are rounded against you, and gold counts what you receive on both orders.</p>
+    <p class="note">From GGG's own exchange history: the lowest and highest ratio each pair actually traded at during the last full hour. Post a buy order at the low and a sell order at the high on the same pair, and wait for both to fill. Lows and highs far from the 6-hour average price are left out as one-off trades, and pairs that trade a lot are the safest. Ratios are rounded against you, and gold counts what you receive on both orders.</p>
   </section>
 
   <section class="panel" id="invest">
@@ -187,9 +189,9 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
   <section class="panel" id="predict">
     <div class="bar"><div><h2>Unusual Moves</h2><div class="sub" id="acount">Loading predictions…</div></div></div>
     <div class="scroll"><table id="atab"><thead><tr>
-      <th>Item</th><th class="n">Price</th><th class="n">Since last update</th><th class="n" title="This move compared with the item's usual move between updates over the last 7 days">vs usual move</th><th class="n" title="Volume now compared with the item's usual volume over the last 7 days, allowing for how busy the whole market is">vs usual volume</th><th class="n" title="poe.ninja volume: Divine traded per hour, averaged over the last 6 hours">Volume /h</th><th>What happened</th>
+      <th>Item</th><th class="n">Price</th><th class="n">Since last update</th><th class="n" title="This move compared with the item's usual move between updates over the last 7 days">vs usual move</th><th class="n" title="Volume now compared with the item's usual volume over the last 7 days, allowing for how busy the whole market is">vs usual volume</th><th class="n" title="Divine traded per hour, averaged over the last 6 hours">Volume /h</th><th>What happened</th>
     </tr></thead><tbody></tbody></table></div>
-    <p class="note">Flags items whose price moved at least 5 times more than it usually does between poe.ninja updates (and at least 5%), or that trade at least 3 times their usual volume (compared with how busy the whole market is right now). Spikes like these often come before a bigger move or point to a mispriced item, but they can also reverse within the hour. Usual moves are learned each day from the last 7 days of GGG's hourly exchange history.</p>
+    <p class="note">Flags items whose price moved at least 5 times more than it usually does between hourly updates (and at least 5%), or that trade at least 3 times their usual volume (compared with how busy the whole market is right now). Spikes like these often come before a bigger move or point to a mispriced item, but they can also reverse within the hour. Usual moves are learned each day from the last 7 days of GGG's hourly exchange history.</p>
     <div class="bar" style="margin-top:12px">
       <div><h2>Price Forecasts</h2><div class="sub" id="xcount">Loading predictions…</div></div>
       <div class="filters">
@@ -200,7 +202,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       </div>
     </div>
     <div class="scroll"><table id="xtab"><thead><tr>
-      <th>Item</th><th>Category</th><th class="n">Price now</th><th class="n">In 3 days</th><th class="n">In 7 days</th><th class="n">Price in 7 days</th><th class="n" title="Median change over the same 7 league days in past leagues">Past leagues did</th><th class="n" title="poe.ninja volume: Divine traded per hour, averaged over the last 6 hours">Volume /h</th>
+      <th>Item</th><th>Category</th><th class="n">Price now</th><th class="n">In 3 days</th><th class="n">In 7 days</th><th class="n">Price in 7 days</th><th class="n" title="Median change over the same 7 league days in past leagues">Past leagues did</th><th class="n" title="Divine traded per hour, averaged over the last 6 hours">Volume /h</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="xmore" hidden>Show more</button>
     <p class="note" id="xnote"></p>
@@ -217,7 +219,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
     </div>
     <div class="act" id="tact"></div>
     <div class="scroll"><table id="ttab"><thead><tr>
-      <th>Item</th><th class="n">Cheapest (buy)</th><th class="n">Dearest (sell)</th><th class="n">Swing</th><th>Each hour <span class="m">(green cheaper, red dearer)</span></th><th class="n" title="Fewest days of data behind any one hour">Days</th><th class="n" title="poe.ninja volume: Divine traded per hour, averaged over the last 6 hours">Volume /h</th>
+      <th>Item</th><th class="n">Cheapest (buy)</th><th class="n">Dearest (sell)</th><th class="n">Swing</th><th>Each hour <span class="m">(green cheaper, red dearer)</span></th><th class="n" title="Fewest days of data behind any one hour">Days</th><th class="n" title="Divine traded per hour, averaged over the last 6 hours">Volume /h</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="tmore" hidden>Show more</button>
     <p class="note">From GGG's own hourly Currency Exchange records for this league: each hour's price is what was actually paid in trades that hour, compared with the item's average over the 24 hours around it, so the league's overall rise or fall doesn't count. Each % is the usual gap at that hour. Hours are in your browser's time zone; the outlined cell is now. Updated once a day. Small swings (a few %) are within normal noise, and the gold fee can eat them, so this works best on high-volume items with a swing of 5% or more.</p>
@@ -232,7 +234,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       </div>
     </div>
     <div class="scroll"><table id="mtab"><thead><tr>
-      <th data-k="name">Item</th><th data-k="cat">Category</th><th class="n" data-k="div">Divine</th><th class="n" data-k="ex">Exalted</th><th class="n" data-k="chaos">Chaos</th><th class="n" data-k="vol" title="poe.ninja volume: Divine traded per hour, averaged over the last 6 hours">Volume /h</th><th class="n" data-k="chg">7d</th>
+      <th data-k="name">Item</th><th data-k="cat">Category</th><th class="n" data-k="div">Divine</th><th class="n" data-k="ex">Exalted</th><th class="n" data-k="chaos">Chaos</th><th class="n" data-k="vol" title="Divine traded per hour, averaged over the last 6 hours">Volume /h</th><th class="n" data-k="chg">7d</th>
     </tr></thead><tbody></tbody></table></div>
     <button class="more" id="mmore" hidden>Show more</button>
     <p class="note">Exalted and Chaos columns use the Divine/Exalted and Divine/Chaos exchange rates.</p>
@@ -253,7 +255,7 @@ const goldOf=n=>GOLD[n]??MYGOLD[n];
 window.poe2GoldOf=goldOf; // used by investments.js
 const goldFmt=g=>g>=1e6?(g/1e6).toFixed(g>=1e7?0:1)+'M':g>=1e3?(g/1e3).toFixed(g>=1e4?0:1)+'k':String(Math.round(g));
 const PAGE=50;
-const MINLEG=3;   // a pair needs at least this much trade an hour (in Divine, poe.ninja's 6-hour average) to be used as a buy or sell leg
+const MINLEG=3;   // a pair needs at least this much trade an hour (in Divine, 6-hour average) to be used as a buy or sell leg
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=x=>x==null||!isFinite(x)?'-':x>=1000?Math.round(x).toLocaleString():x>=100?x.toFixed(0):x>=10?x.toFixed(1):x>=1?x.toFixed(2):x>=0.01?x.toFixed(3):x.toPrecision(2);
@@ -301,7 +303,7 @@ function lot(r,side){
 }
 
 window.poe2Lots={divLot,unitLot,lot,UNIT,MINLEG}; // investments.js orders by the same whole-number rules
-// What 1 Divine buys in Exalted and Chaos in one poe.ninja update, from its own Divine row. Profit is always
+// What 1 Divine buys in Exalted and Chaos in one update, from its own Divine row. Profit is always
 // measured at these rates: they are what you pay to swap back, so they decide what you end up with.
 // (Valuing a Divine by item prices instead ranks flips that lose on the swap back; see scripts/ml/backtest.mjs.)
 function coreRates(list){
@@ -313,7 +315,7 @@ function build(){
   items=D.i.map(([name,cat,value,vol,chg,ps,img])=>({name,cat,value,vol,chg,img,
     pairs:(ps||[]).map(([k,rate,v,h1])=>({id:KEY[k],rate,vol:v,h1}))}));
   R={divine:1,...D.r};
-  // Earlier poe.ninja updates (newest first), to see whether a flip held up over several updates.
+  // Earlier updates (newest first), to see whether a flip held up over several updates.
   const past=SNAPS.map(sn=>{const its=sn.i.map(([name,ps])=>({name,pairs:ps.map(([k,rate,v])=>({id:KEY[k],rate,vol:v}))}));
     return {M:coreRates(its),by:Object.fromEntries(its.map(it=>[it.name,Object.fromEntries(it.pairs.map(p=>[p.id,p.rate]))]))}});
   // GGG's record of the last full hour: what each pair actually traded at on average (volume-weighted),
@@ -334,8 +336,8 @@ function build(){
       if(b===s||!b.buy||!s.sell)continue;
       const edge=(s.sell.eff/R[s.id])/(b.buy.eff/R[b.id])-1;
       if(!(edge>0)||!isFinite(edge))continue;
-      // Check against last hour's real trades: buy at the higher and sell at the lower of poe.ninja's
-      // price and the hour's average, and need at least 5 orders' worth traded on each pair.
+      // Check against last hour's real trades: buy at the higher and sell at the lower of the
+      // 6-hour price and the last hour's average, and need at least 5 orders' worth traded on each pair.
       let check='none',edgeC=edge,bC=b,sC=s;
       const gb=G[it.name]?.[b.id],gs=G[it.name]?.[s.id];
       if(gb&&gs&&gb.vi>0&&gs.vi>0){
@@ -354,13 +356,15 @@ function build(){
         streak++;
       }
       if(STK&&STK.t===D.t)streak=Math.max(streak,STK.r[`${it.name}|${b.id}|${s.id}`]||0);   // running count, no upper limit
-      routes.push({b:bC,s:sC,gb,gs,edge:edgeC,check,streak,held:streak>=2,liq:Math.min(b.vol,s.vol)});
+      const gold=loopGold(it.name,bC,sC,edgeC);
+      routes.push({b:bC,s:sC,gb,gs,edge:edgeC,gold,eff:edgeC/gold.per*1e5,check,streak,held:streak>=2,liq:Math.min(b.vol,s.vol)});
     }
     if(!routes.length)continue;
     routes.sort((x,y)=>(y.check==='ok')-(x.check==='ok')||y.edge-x.edge);   // a thin route never hides one with enough trades
     // The Flips table shows the best route; My Budget tries them all at the real pair rates.
-    const p=window.poe2ML?.chance(routes[0],it,past,R)??null;    // ml.js: chance the best route still pays when you trade it
-    flips.push({...routes[0],routes,name:it.name,cat:it.cat,img:it.img,p});
+    const show=rt=>({...rt,routes,name:it.name,cat:it.cat,img:it.img,p:window.poe2ML?.chance(rt,it,past,R)??null});   // ml.js: chance the route still pays when you trade it
+    const cheap=routes.filter(rt=>rt.check===routes[0].check&&believable(rt)).reduce((a,rt)=>!a||rt.eff>a.eff?rt:a,null);
+    flips.push({...show(routes[0]),byGold:cheap&&cheap!==routes[0]?show(cheap):null});   // byGold: the route that earns more per gold, if another
   }
 }
 
@@ -379,9 +383,16 @@ function header(){
     top?stat('Best flip',`${icon(top.img,top.name)}<span class="up">${pct(top.edge)}</span>`):'',
     stat('Divine price',`1 ${cur('divine')} = ${fmt(R.exalted)} ${cur('exalted')}`)
   ].join('');
-  $('fnote').textContent=`Profit is what you end up with after buying, selling and swapping back at the Divine rate (1 Divine = ${fmt(R.exalted)} Exalted), with every order rounded to whole numbers. It doesn't include gold. Prices are averages of recent trades, not the live order book. "Gold per lot" is the fee for one buy order plus one sell order ("+ ?" means the item's fee is unknown). Check the ratio in game and start with a small batch.`;
+  $('fnote').textContent=`Profit is what you end up with after buying, selling and swapping back at the Divine rate (1 Divine = ${fmt(R.exalted)} Exalted), with every order rounded to whole numbers. It doesn't include gold. Prices are averages of the last 6 hours of trades, updated right after each hour ends, not the live order book. "Profit per 100k gold" is what the whole loop earns for its gold, swaps included, so it favours flips that don't burn much; "≤" means the item's own fee is missing and the real number is lower. The gold per lot under it is the fee for one buy order plus one sell order ("+ ?" means the item's fee is unknown). Check the ratio in game and start with a small batch.`;
 }
 
+// Gold for taking 1 Divine through the whole loop: swap into the buy currency, buy, sell, swap back. known: false
+// when the game table has no fee for the item yet, so the real cost is higher.
+function loopGold(name,b,s,edge){
+  const gi=goldOf(name),n=R[b.id]/b.buy.eff,fee=id=>goldOf(CUR[id].n)||0;   // n: items bought with 1 Divine
+  const per=(b.id==='divine'?0:R[b.id]*fee(b.id))+n*(gi||0)+n*s.sell.eff*fee(s.id)+(s.id==='divine'?0:(1+edge)*fee('divine'));
+  return {per,known:!!gi};
+}
 // Gold for one buy order plus one sell order: you pay gold for what you receive.
 const flipGold=f=>{const gi=goldOf(f.name),gc=goldOf(CUR[f.s.id].n)||0;return goldFmt((gi?f.b.buy.y*gi:0)+f.s.sell.x*gc)+(gi?'':' + ?')};
 const CHK={ok:'Enough trades',thin:'Thin',none:'Not checked'};
@@ -393,13 +404,14 @@ const believable=f=>f.edge<=0.6||f.check==='ok';
 
 function drawFlips(){
   const q=$('q').value.trim().toLowerCase(),cat=$('cat').value,minv=+$('minv').value||0,k=$('rank').value,held=$('held').value;
-  const rows=flips.filter(f=>(!q||f.name.toLowerCase().includes(q))&&(!cat||f.cat===cat)&&f.liq>=minv&&believable(f)&&f.streak>=(+held||1)&&(!$('chk').value||f.check===$('chk').value)).sort((a,c)=>(c[k]??-1)-(a[k]??-1)||c.edge-a.edge);
+  const rows=flips.map(f=>k==='eff'&&f.byGold||f).filter(f=>(!q||f.name.toLowerCase().includes(q))&&(!cat||f.cat===cat)&&f.liq>=minv&&believable(f)&&f.streak>=(+held||1)&&(!$('chk').value||f.check===$('chk').value))
+    .sort((a,c)=>k==='eff'&&a.gold.known!==c.gold.known?c.gold.known-a.gold.known:(c[k]??-1)-(a[k]??-1)||c.edge-a.edge);
   $('ftab').tBodies[0].innerHTML=rows.slice(0,fShown).map(f=>`<tr>
     <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}</span></div></td>
     <td>${rateCell(f.b.buy.x,cur(f.b.id),f.b.buy.y,icon(f.img,f.name))}</td>
     <td>${rateCell(f.s.sell.y,icon(f.img,f.name),f.s.sell.x,cur(f.s.id))}</td>
     <td class="n up">${pct(f.edge)}</td>
-    <td class="n">${flipGold(f)}</td>
+    <td class="n">${f.gold.known?'':'≤ '}${fmt(f.eff)} ${cur('divine')}<br><span class="sub">${flipGold(f)} per lot</span></td>
     <td class="n">${fmt(f.liq)} ${cur('divine')}</td>
     <td class="n ${f.p==null?'m':f.p>=0.6?'up':f.p<0.4?'down':''}">${f.p==null?'-':Math.round(f.p*100)+'%'}</td>
     <td class="m">${heldTxt(f)}</td>
@@ -436,7 +448,7 @@ function simulate(f,w,share){
   let gold=0;
   const itemDiv=f.b.buy.eff/R[c];
   // How much the market can take at these prices: your share of what actually traded on each pair last hour
-  // (GGG's record). Without that record, fall back to half your share of poe.ninja's volume.
+  // (GGG's record). Without that record, fall back to half your share of the 6-hour volume.
   let cap=f.check==='ok'?Math.min(share*f.gb.vi,share*f.gs.vi):share/2*f.liq/itemDiv,capBy=f.check==='ok'?'market':'volume';
   const maxOrders=Math.floor(Math.floor(cap)/f.b.buy.y);
   if(maxOrders<1)return null;
@@ -473,7 +485,7 @@ function simulate(f,w,share){
 
 function plan(){
   const pos=id=>Math.max(0,+$(id).value||0),w={divine:pos('wd'),exalted:pos('we'),chaos:pos('wc')},share=+$('share').value;
-  try{localStorage.setItem('poe2-wallet',JSON.stringify({...w,share,gold:$('pgold').value}))}catch(e){}
+  try{localStorage.setItem('poe2-wallet',JSON.stringify({...w,share,gold:$('pgold').value,list:$('plist').value}))}catch(e){}
   const totDiv=val(w);
   $('ptot').innerHTML=totDiv>0?`Total ≈ <b>${fmt(totDiv)}</b> ${cur('divine')}`:'';
   if(!(totDiv>0)){$('ptab').tBodies[0].innerHTML='';return}
@@ -491,9 +503,9 @@ function plan(){
   const shown=rows.filter(r=>(r.goldKnown||maxG===Infinity)&&r.gold<=maxG&&r.profit>=minP&&(!hideUnk||r.goldKnown))
     .sort((a,b)=>(k==='gold'||k==='eff')&&a.goldKnown!==b.goldKnown?b.goldKnown-a.goldKnown:k==='gold'?a.gold-b.gold:b[k]-a[k]);
   // Split the budget over up to 10 flips, each sized to what its market can take. Only flips checked against
-  // last hour's trades, and at most 40% of the budget in any one. A small budget does best on the highest
-  // profit %, a big one on the most profit per flip, a gold limit on profit per gold: try each mix and
-  // keep the list that earns the most.
+  // last hour's trades, and at most 40% of the budget in any one. "Best profit for the gold" takes the flips that
+  // earn the most per gold. For "Most profit", a small budget does best on the highest profit %, a big one on the
+  // most profit per flip, a gold limit on profit per gold: try each mix and keep the list that earns the most.
   const okRows=flips.map(f=>({f,rs:f.routes.filter(rt=>rt.check==='ok'&&rt.liq>=10).map(rt=>simulate({...f,...rt},w,share)).filter(r=>r&&r.profit>0&&r.profit>=minP&&(r.goldKnown||(maxG===Infinity&&!hideUnk)))}));
   const fill=(best,key)=>{        // best: which route to use for an item, key: which items come first
     const Wr={...w},out=[];let gold=0;
@@ -512,15 +524,17 @@ function plan(){
     return out;
   };
   const earns=l=>l.reduce((a,p)=>a+p.r.profit,0);
-  const by=[r=>r.pct,r=>r.profit,r=>r.eff],picks=by.flatMap(a=>by.map(b=>fill(a,b))).reduce((a,b)=>earns(b)>earns(a)?b:a);
+  const perGold=r=>r.goldKnown?r.eff:r.eff*1e-9;      // unknown fees go last
+  const by=[r=>r.pct,r=>r.profit,r=>r.eff],picks=$('plist').value==='eff'?fill(perGold,perGold):by.flatMap(a=>by.map(b=>fill(a,b))).reduce((a,b)=>earns(b)>earns(a)?b:a);
   const P=picks.reduce((a,p)=>({used:a.used+p.used,profit:a.profit+p.r.profit,gold:a.gold+p.r.gold}),{used:0,profit:0,gold:0});
   let done={};try{done=JSON.parse(localStorage.getItem('poe2-done'))||{}}catch(e){}
   const ord=st=>`${st.a[0]} ${st.a[1]} <span class="eq">→</span> ${st.a[2]} ${st.a[3]}<span class="m"> ×${num(st.n)}</span>`;
-  $('pplan').innerHTML=picks.length?`<div class="shop-h"><h3>Shopping list</h3><span>Uses <b>${fmt(P.used)}</b> of ${fmt(totDiv)} ${cur('divine')} · profit <b class="up">+${fmt(P.profit)}</b> ${cur('divine')} · gold ${goldFmt(P.gold)}</span></div>
-    <table class="shop"><thead><tr><th></th><th>Item</th><th>Orders to place (ratio × how many)</th><th class="n">Profit</th></tr></thead><tbody>${picks.map(p=>{const f=p.r.f,id=esc(f.name);return `<tr class="${done[f.name]?'done':''}">
+  $('pplan').innerHTML=picks.length?`<div class="shop-h"><h3>Shopping list</h3><span>Uses <b>${fmt(P.used)}</b> of ${fmt(totDiv)} ${cur('divine')} · profit <b class="up">+${fmt(P.profit)}</b> ${cur('divine')} · gold ${goldFmt(P.gold)}${picks.every(p=>p.r.goldKnown)?'':' + ?'} (${fmt(P.profit/Math.max(P.gold,1)*1e5)} ${cur('divine')} per 100k)</span></div>
+    <table class="shop"><thead><tr><th></th><th>Item</th><th>Orders to place (ratio × how many)</th><th class="n">Gold</th><th class="n">Profit</th></tr></thead><tbody>${picks.map(p=>{const f=p.r.f,id=esc(f.name);return `<tr class="${done[f.name]?'done':''}">
       <td><input type="checkbox" class="pdone" data-n="${id}"${done[f.name]?' checked':''} aria-label="Done"></td>
       <td><div class="it">${icon(f.img,f.name,'i')}<span>${id}</span></div></td>
       <td><ol class="steps">${p.r.steps.map(st=>`<li><b>${st.k}</b> ${ord(st)}</li>`).join('')}</ol></td>
+      <td class="n">${goldFmt(p.r.gold)}${p.r.goldKnown?'':' + ?'}</td>
       <td class="n up">+${fmt(p.r.profit)} ${cur('divine')}</td></tr>`}).join('')}</tbody></table>`:'';
   $('ptab').tBodies[0].innerHTML=shown.slice(0,15).map(r=>{const f=r.f;return `<tr>
     <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}<br><span class="sub">${f.streak>1?`Held ${f.streak} updates`:'New'} · ${CHK[f.check]}</span></span></div></td>
@@ -537,7 +551,7 @@ function fillCats(){                                  // rebuilt on each refresh
 }
 
 for(const i of ['q','cat','minv','rank','held','chk'])$(i).addEventListener('input',()=>{fShown=PAGE;drawFlips()});
-for(const i of ['wd','we','wc','share','pgold','pmin','punk','psort'])$(i).addEventListener('input',plan);
+for(const i of ['wd','we','wc','share','plist','pgold','pmin','punk','psort'])$(i).addEventListener('input',plan);
 $('pplan').addEventListener('change',e=>{
   const el=e.target.closest('.pdone');if(!el)return;let d={};try{d=JSON.parse(localStorage.getItem('poe2-done'))||{}}catch(err){}
   if(el.checked)d[el.dataset.n]=1;else delete d[el.dataset.n];try{localStorage.setItem('poe2-done',JSON.stringify(d))}catch(err){}
@@ -546,7 +560,7 @@ $('pplan').addEventListener('change',e=>{
 $('ptab').addEventListener('change',e=>{          // a gold fee typed in for an item the game table doesn't list
   const el=e.target.closest('.gfee');if(!el)return;const v=Math.round(+el.value);
   if(v>0)MYGOLD[el.dataset.n]=v;else if(el.value==='')delete MYGOLD[el.dataset.n];else return;   // blank removes your fee
-  try{localStorage.setItem('poe2-gold',JSON.stringify(MYGOLD))}catch(err){}plan();
+  try{localStorage.setItem('poe2-gold',JSON.stringify(MYGOLD))}catch(err){}build();drawFlips();plan();
 });
 document.querySelectorAll('#ptab th[data-p]').forEach(th=>th.addEventListener('click',()=>{$('psort').value=th.dataset.p;plan()}));
 // Currency loops: Divine -> X -> Y -> Divine with whole-number orders at the current pair rates.
@@ -582,7 +596,7 @@ function drawSpreads(){
   const rows=[];
   for(const [name,k,lo,hi,vi,vc] of list||[]){
     const c=C[k],it=meta[name];if(!it)continue;
-    // Hourly extremes include one-off bad trades. Only keep lows and highs within 20-25% of poe.ninja's price.
+    // Hourly extremes include one-off bad trades. Only keep lows and highs within 20-25% of the 6-hour price.
     const mid=it.pairs.find(p=>p.id===c)?.rate;if(!mid||lo<mid*0.8||hi>mid*1.25)continue;
     const L=UNIT.has(it.cat)?unitLot:c==='exalted'&&!CORE.has(name)?lot:divLot,b=L(lo,'buy'),sl=L(hi,'sell');
     if(!b||!sl)continue;
@@ -615,14 +629,14 @@ document.querySelectorAll('nav .links a').forEach(a=>a.addEventListener('click',
 const loadSnaps=()=>Promise.all([fetch('snapshots.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(x=>{SNAPS=Array.isArray(x)?x:[]}).catch(()=>{}),fetch('streaks.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>{STK=x&&x.r?x:null}).catch(()=>{})]);
 // First load. If it fails (offline, bad response), the every-minute check retries it.
 const init=()=>loadSnaps().then(()=>fetch('data.json',{cache:'no-cache',signal:AbortSignal.timeout(20e3)})).then(r=>r.json()).then(d=>{D=d;build();fillCats();header();
-    try{const w=JSON.parse(localStorage.getItem('poe2-wallet')||'{}');if(w.divine)$('wd').value=w.divine;if(w.exalted)$('we').value=w.exalted;if(w.chaos)$('wc').value=w.chaos;if(w.share)$('share').value=w.share;if(w.gold)$('pgold').value=w.gold}catch(e){}
+    try{const w=JSON.parse(localStorage.getItem('poe2-wallet')||'{}');if(w.divine)$('wd').value=w.divine;if(w.exalted)$('we').value=w.exalted;if(w.chaos)$('wc').value=w.chaos;if(w.share)$('share').value=w.share;if(w.gold)$('pgold').value=w.gold;if(w.list)$('plist').value=w.list}catch(e){}
     $('share').dispatchEvent(new Event('input'));     // runs plan() and tells Investments the saved budget is in
     drawFlips();drawMkt();drawLoops();drawSpreads()})
   .catch(()=>{$('updated').textContent='Could not load price data. Retrying every minute.'});
 init();
 
-// Live refresh clock. A GitHub Action watches poe.ninja every 90 seconds and publishes new prices
-// within a few minutes of them appearing (poe.ninja itself updates about once an hour). The page
+// Live refresh clock. A GitHub Action publishes new prices a minute or two after each hour ends, from the
+// trades GGG lists for that hour (scripts/watch.mjs). The page
 // checks data.json every minute and swaps new prices in by itself, without a reload.
 const dur=ms=>{const s=Math.max(0,Math.round(ms/1e3)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;
   return h?`${h}h ${m}m`:m?`${m}m ${String(r).padStart(2,'0')}s`:`${r}s`};
@@ -673,9 +687,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
   }
 })();
 </script>
-<script src="investments.js?v=12" defer></script>
+<script src="investments.js?v=13" defer></script>
 <script src="timing.js?v=3" defer></script>
 <script src="ml-features.js?v=2" defer></script>
-<script src="ml.js?v=6" defer></script>
+<script src="ml.js?v=7" defer></script>
 </body>
 </html>

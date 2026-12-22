@@ -1,12 +1,13 @@
 // Checks the page's flip ranking against what really traded afterwards, over the whole league.
 // For every past hour it rebuilds the flips the page would have shown, then prices each one with GGG's
-// trades from later hours: the item bought at the average price 2 hours after the last known hour (the page
-// is about 1.5 hours behind), sold at the average price the hour after that, and the proceeds valued at that
-// hour's own Divine/Exalted/Chaos rates. Those hours share no trades with the prices the flip was picked from.
+// trades from later hours: the item bought at the average price of the next hour (the page gets each hour's trades
+// right after it ends), sold at the average price the hour after that, and the proceeds valued at that hour's own
+// Divine/Exalted/Chaos rates. Those hours share no trades with the prices the flip was picked from.
+// It ends with what older prices would have earned in the same trading hours, and what ranking by gold does.
 // Needs ml-cache/hourly.json.gz (fetch-hourly.mjs). Run with Node 20+: node scripts/ml/backtest.mjs
 import { readFileSync } from 'node:fs';
 import { loadHourly, nameMapper, snapshotAt } from './hourly-lib.mjs';
-import { CORE, MINLEG, implied, lotFor, median } from './pagelogic.mjs';
+import { CORE, GOLD, MINLEG, implied, lotFor, median } from './pagelogic.mjs';
 
 const H = 3600, root = new URL('../../', import.meta.url);
 const current = JSON.parse(readFileSync(new URL('data.json', root), 'utf8'));
@@ -20,33 +21,43 @@ const pc = x => (100 * x).toFixed(1).padStart(6) + '%';
 const price = (ts, item, cur) => { const o = HR.at.get(ts)?.get(item)?.get(cur); return o ? o.vc / o.vi : null; };
 const hourRates = ts => snapshotAt(HR, ts, cats, { win: 1 }).R;
 
-const byHour = new Map();
-for (const ts of HR.hours) {
-  if (![1, 2, 3, 4, 5].every(k => HR.at.has(ts - k * H)) || !HR.at.has(ts + 2 * H) || !HR.at.has(ts + 3 * H)) continue;
-  const sn = snapshotAt(HR, ts, cats, { win: 6 }), R = sn.R, M = implied(sn.items);
-  const RB = hourRates(ts + 2 * H), RS = hourRates(ts + 3 * H);
-  if (![R, M, RB, RS].every(r => r.exalted && r.chaos)) continue;
-  const rows = [];
-  for (const it of sn.items) {
-    if (CORE.has(it.name)) continue;
-    const g = HR.at.get(ts).get(it.name), ps = it.pairs.filter(p => p.rate > 0 && p.vol >= MINLEG);
-    for (const b of ps) for (const s of ps) {
-      const gb = g?.get(b.id), gs = g?.get(s.id);
-      if (b === s || !gb || !gs) continue;
-      const bl = lotFor(it.cat, b.id)(Math.max(b.rate, gb.vc / gb.vi), 'buy'), sl = lotFor(it.cat, s.id)(Math.min(s.rate, gs.vc / gs.vi), 'sell');
-      if (!bl || !sl || !(gb.vi >= 5 * bl.y && gs.vi >= 5 * sl.y && gb.vc / R[b.id] >= 1 && gs.vc / R[s.id] >= 1)) continue;
-      const profit = (sl.eff / R[s.id]) / (bl.eff / R[b.id]) - 1, itemRate = (sl.eff / M[s.id]) / (bl.eff / M[b.id]) - 1;
-      if (!(profit > 0) && !(itemRate > 0)) continue;
-      const B = price(ts + 2 * H, it.name, b.id), S = price(ts + 3 * H, it.name, s.id);
-      rows.push({
-        name: it.name, liq: Math.min(b.vol, s.vol), profit, itemRate, lot: bl.x / R[b.id],
-        cap: Math.min(gb.vi, gs.vi) * bl.eff / R[b.id],            // Divine's worth traded last hour on the thinner side
-        real: B && S ? (S / RS[s.id]) / (B / RB[b.id]) - 1 : null, // null: one side stopped trading
-      });
+const goldFor = cur => GOLD[{ divine: 'Divine Orb', exalted: 'Exalted Orb', chaos: 'Chaos Orb' }[cur]];
+// Every trading hour, with the flips picked from prices that end `lag` hours before it.
+function replay(lag) {
+  const byHour = new Map();
+  for (const T of HR.hours) {
+    const ts = T - lag * H;
+    if (![1, 2, 3, 4, 5, 6, 7].every(k => HR.at.has(T - k * H)) || !HR.at.has(T + H)) continue;
+    const sn = snapshotAt(HR, ts, cats, { win: 6 }), R = sn.R, M = implied(sn.items);
+    const RB = hourRates(T), RS = hourRates(T + H);
+    if (![R, M, RB, RS].every(r => r.exalted && r.chaos)) continue;
+    const rows = [];
+    for (const it of sn.items) {
+      if (CORE.has(it.name)) continue;
+      const g = HR.at.get(ts).get(it.name), ps = it.pairs.filter(p => p.rate > 0 && p.vol >= MINLEG);
+      for (const b of ps) for (const s of ps) {
+        const gb = g?.get(b.id), gs = g?.get(s.id);
+        if (b === s || !gb || !gs) continue;
+        const bl = lotFor(it.cat, b.id)(Math.max(b.rate, gb.vc / gb.vi), 'buy'), sl = lotFor(it.cat, s.id)(Math.min(s.rate, gs.vc / gs.vi), 'sell');
+        if (!bl || !sl || !(gb.vi >= 5 * bl.y && gs.vi >= 5 * sl.y && gb.vc / R[b.id] >= 1 && gs.vc / R[s.id] >= 1)) continue;
+        const profit = (sl.eff / R[s.id]) / (bl.eff / R[b.id]) - 1, itemRate = (sl.eff / M[s.id]) / (bl.eff / M[b.id]) - 1;
+        if (!(profit > 0) && !(itemRate > 0)) continue;
+        const B = price(T, it.name, b.id), S = price(T + H, it.name, s.id);
+        const fee = GOLD[it.name], n = R[b.id] / bl.eff; // items bought with 1 Divine
+        rows.push({
+          name: it.name, liq: Math.min(b.vol, s.vol), profit, itemRate, lot: bl.x / R[b.id],
+          cap: Math.min(gb.vi, gs.vi) * bl.eff / R[b.id],            // Divine's worth traded last hour on the thinner side
+          // gold for 1 Divine through the whole loop, like loopGold() in index.html; null: the item's fee is unknown
+          gold: fee == null ? null : (b.id === 'divine' ? 0 : R[b.id] * goldFor(b.id)) + n * fee + n * sl.eff * goldFor(s.id) + (s.id === 'divine' ? 0 : (1 + profit) * goldFor('divine')),
+          real: B && S ? (S / RS[s.id]) / (B / RB[b.id]) - 1 : null, // null: one side stopped trading
+        });
+      }
     }
+    byHour.set(T, rows);
   }
-  byHour.set(ts, rows);
+  return byHour;
 }
+const byHour = replay(1);
 const all = [...byHour.values()].flat(), hours = byHour.size;
 console.log(`${hours} hours, ${all.length} routes`);
 const show = (label, rs) => {
@@ -100,4 +111,25 @@ for (const budget of [5, 20, 50, 100, 500]) {
     res['better of the two'].push(two.sort((a, b) => total(b, 'profit') - total(a, 'profit'))[0]);
   }
   for (const [n, ls] of Object.entries(res)) console.log(`${String(budget).padStart(4)} div  ${n.padEnd(50)} earned ${mean(ls.map(l => total(l, 'real'))).toFixed(2).padStart(7)}  expected ${mean(ls.map(l => total(l, 'profit'))).toFixed(2).padStart(7)}`);
+}
+
+// The same trading hours, picked from prices one hour older. Publishing at the top of the hour instead of about
+// half past means the page shows the newer prices for that half hour.
+console.log('\nFresh prices against ones an hour older');
+const older = replay(2), both = span.filter(t => older.has(t));
+for (const vol of [20, 50]) for (const [n, m] of [['fresh', byHour], ['1h older', older]])
+  show(`top 10 by profit, ${vol}+ div/h, ${n}`, both.flatMap(t => bestPer(m.get(t).filter(r => r.liq >= vol && r.profit > 0), r => r.profit).slice(0, 10)));
+const bestList = (rows, budget) => Object.values(orders).map(k => list(rows, budget, uncapped, k)).reduce((a, l) => (total(l, 'profit') > total(a, 'profit') ? l : a));
+for (const budget of [5, 20, 100, 500]) console.log(`${String(budget).padStart(4)} div list  ` + [['fresh', byHour], ['1h older', older]].map(([n, m]) => `${n} earned ${mean(both.map(t => total(bestList(m.get(t), budget), 'real'))).toFixed(2)}`).join('   '));
+
+console.log('\nRanking by profit per gold');
+const eff = r => r.profit / r.gold, known = r => r.profit > 0 && r.gold != null;
+const goldOf = l => l.reduce((s, [r, u]) => s + u * (r.gold || 0), 0);
+for (const vol of [20, 50]) for (const [n, k] of [['profit %', r => r.profit], ['profit per gold', eff]]) {
+  const v = span.flatMap(t => bestPer(byHour.get(t).filter(r => r.liq >= vol && known(r)), k).slice(0, 10)).filter(r => r.real != null);
+  console.log(`top 10 by ${n.padEnd(16)} ${vol}+ div/h  median return ${pc(median(v.map(r => r.real)))}  median earned per 100k gold ${median(v.map(r => r.real / r.gold * 1e5)).toFixed(2)} div`);
+}
+for (const budget of [5, 20, 100, 500]) for (const [n, f] of [['most profit', rows => bestList(rows, budget)], ['best for the gold', rows => list(rows, budget, known, eff)]]) {
+  const ls = span.map(t => f(byHour.get(t))), e = mean(ls.map(l => total(l, 'real'))), g = mean(ls.map(goldOf));
+  console.log(`${String(budget).padStart(4)} div list  ${n.padEnd(18)} earned ${e.toFixed(2).padStart(6)} div  gold ${Math.round(g / 1e3)}k  per 100k ${(e / g * 1e5).toFixed(2)} div`);
 }

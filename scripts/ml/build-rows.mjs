@@ -4,7 +4,7 @@
 //    volume scale) by comparing against the real poe.ninja updates in data.json and snapshots.json.
 // 2. Replays every hour of the league: finds each item's best flip the way the page does, records the
 //    features the page can compute too, and whether that same route still paid on the trades of a later hour.
-//    The page is about 1.5 hours behind, so that is the hour 2 after the last one it knows. Its trades on
+//    The page gets each hour's trades right after it ends, so that is the very next hour. Its trades on
 //    their own, not poe.ninja's 6-hour average: that average mostly repeats the hours the flip was picked from.
 // Writes ml-cache/flips.csv, ml-cache/hourly-stats.json and ml-cache/calibration.json.
 // Run with Node 20+: node scripts/ml/build-rows.mjs
@@ -93,7 +93,7 @@ let nRows = 0;
 const first = HR.hours[0] + (opts.win + 3) * H; // enough hours before the first row for its averages and streak
 for (const ts of HR.hours) {
   if (ts < first) continue;
-  const now = snapOf(ts), next = hourOf(ts + 2 * H);
+  const now = snapOf(ts), next = hourOf(ts + H);
   if (!now || !next || !now.M.exalted || !now.M.chaos || !next.M.exalted || !next.M.chaos) continue;
   const past = [1, 2, 3].map(k => snapOf(ts - k * H)).filter(Boolean)
     .map(s => ({ M: s.M, by: s.by }));

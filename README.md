@@ -1,16 +1,16 @@
 # PoE2 currency flip tracker
 
-A static page that ranks Path of Exile 2 currency exchange flips for the Conquerors of Wraeclast trade league, using poe.ninja prices. Every flip is shown as whole-number exchange ratios.
+A static page that ranks Path of Exile 2 currency exchange flips for the Conquerors of Wraeclast trade league, using the game's own hourly trade data. Item names, icons and 7-day changes come from poe.ninja. Every flip is shown as whole-number exchange ratios.
 
 ## How it updates
 
-`.github/workflows/refresh-data.yml` runs every hour. It runs `scripts/fetch-data.mjs`, which pulls prices from poe.ninja and rewrites `data.json`, then commits the file if anything changed. GitHub Pages serves the new data on the next page load.
+`.github/workflows/refresh-data.yml` keeps `scripts/watch.mjs` running. A minute after each hour ends it reads that hour's trades from GGG's public exchange data, reprices every item in `data.json` (`scripts/fetch-data.mjs --quick`) and pushes it. When poe.ninja updates, about half an hour later, it runs the full `scripts/fetch-data.mjs`, which also picks up new items. If GGG's data can't be read, the page falls back to poe.ninja's prices, which are the same 6-hour averages.
 
 To refresh right away, open the Actions tab, pick "Refresh prices" and click "Run workflow".
 
 ## Does the ranking pay?
 
-`scripts/ml/backtest.mjs` replays every hour of the league: it rebuilds the flips the page would have shown and prices them at what really traded 2 to 3 hours later. It runs with the daily Predictions workflow and prints its results in the log. Check it before changing how flips are ranked.
+`scripts/ml/backtest.mjs` replays every hour of the league: it rebuilds the flips the page would have shown and prices them at what really traded 1 to 2 hours later. It runs with the daily Predictions workflow and prints its results in the log. Check it before changing how flips are ranked.
 
 ## Setup
 
