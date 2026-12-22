@@ -12,6 +12,8 @@ To refresh right away, open the Actions tab, pick "Refresh prices" and click "Ru
 
 `scripts/ml/backtest.mjs` replays every hour of the league: it rebuilds the flips the page would have shown and prices them at what really traded 1 to 2 hours later. It runs with the daily Predictions workflow and prints its results in the log. Check it before changing how flips are ranked.
 
+It also tests the growth plan in My Budget (`growth.js`, the same code the page runs): plans started every third hour, 12 rounds each, paid at real prices minus an estimate of how far your own orders move the price. That estimate is an assumption, because GGG's data doesn't show who placed an order.
+
 ## Setup
 
 1. Push this folder to a public repository. GitHub Pages on a free account needs a public repo.

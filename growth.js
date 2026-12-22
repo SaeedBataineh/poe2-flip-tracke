@@ -1,8 +1,9 @@
 // Growth plan for My Budget: how much to put in each flip, how far your gold goes over several rounds, and
 // the budget past which more Divine stops earning. Used by index.html and tested on past trades by
-// scripts/ml/backtest-growth.mjs, so the page shows the same plan that was tested.
-// A route here is {name, edge, vb, vs, lot, gold, known}: profit as a fraction, Divine traded last hour on the
-// buy and sell pair, Divine in one order, gold for 1 Divine through the whole loop, and whether the fee is known.
+// scripts/ml/backtest.mjs, so the page shows the same plan that was tested.
+// A route here is {name, edge, vb, vs, lot, gold}: profit as a fraction, Divine traded last hour on the
+// buy and sell pair, the fewest Divine it takes, and gold for 1 Divine through the whole loop. Leave out items with
+// an unknown gold fee: they would look free.
 (root => {
   const MAX_FLIPS = 10, MAX_PART = 0.4;     // same limits as the shopping list: 10 flips, 40% of the budget in each
 
@@ -26,7 +27,6 @@
   function round(routes, budget, gold, share) {
     const c = [];
     for (const r of routes) {
-      if (!r.known && gold < Infinity) continue;
       const cap = Math.min(limit(r, share), MAX_PART * budget);
       if (cap < r.lot) continue;
       const p = net(r, cap);
@@ -50,12 +50,13 @@
     return best;
   }
 
-  // Several rounds, each reinvesting the profit. Every round may spend an even part of the gold that is left.
+  // Several rounds, each reinvesting the profit. Every round may spend an even part of the gold that is left
+  // (on past trades that ended higher than spending it faster), and never more than maxGold.
   // routesAt(i): the flips on offer in round i. settle(pick, i): what the pick really earned (the backtest's hook).
-  function grow({ routesAt, budget, gold, rounds, share, settle = p => p.profit, pace = 1 }) {
+  function grow({ routesAt, budget, gold, rounds, share, settle = p => p.profit, pace = 1, maxGold = Infinity }) {
     const out = []; let have = budget, left = gold;
     for (let i = 0; i < rounds; i++) {
-      const l = round(routesAt(i), have, left === Infinity ? left : Math.min(left, pace * left / (rounds - i)), share);
+      const l = round(routesAt(i), have, Math.min(left, maxGold, pace * left / (rounds - i)), share);
       if (!l.picks.length) break;
       const earned = l.picks.reduce((s, p) => s + settle(p, i), 0);
       out.push({ ...l, start: have, earned, end: have + earned, goldLeft: left - l.gold });
@@ -64,9 +65,9 @@
     return out;
   }
 
-  // The smallest budget (within about 3%) that earns 90% of what any budget can earn in one round, ignoring gold.
-  function ceiling(routes, share) {
-    const earns = budget => round(routes, budget, Infinity, share).profit;
+  // The smallest budget (within about 3%) that earns 90% of what any budget can earn in one round with this much gold.
+  function ceiling(routes, gold, share) {
+    const earns = budget => round(routes, budget, gold, share).profit;
     const most = earns(1e6);
     if (!(most > 0)) return null;
     let budget = 1;
