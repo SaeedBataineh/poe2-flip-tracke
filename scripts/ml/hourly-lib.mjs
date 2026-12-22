@@ -23,8 +23,8 @@ export function nameMapper(current, repoe = {}) {
 
 // Returns {hours:[ts...], at: ts -> Map(name -> Map(cur -> {vi, vc}))}, cur in divine|exalted|chaos,
 // vi = items traded, vc = currency traded in that hour.
-export function loadHourly(file, nameOf) {
-  const cache = JSON.parse(gunzipSync(readFileSync(file)).toString());
+export const loadHourly = (file, nameOf) => hourlyFrom(JSON.parse(gunzipSync(readFileSync(file)).toString()), nameOf);
+export function hourlyFrom(cache, nameOf) {
   const ids = cache.ids, at = new Map();
   for (const [ts, markets] of Object.entries(cache.h)) {
     const m = new Map();

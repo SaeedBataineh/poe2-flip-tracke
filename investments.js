@@ -51,7 +51,7 @@ function build(){
     P.leagues.map(l=>`<th class="n lg" title="${esc(l.name)}, from ${esc(l.start)}, ${l.days} days">${esc(l.name)}</th>`).join('')+
     `<th class="n" data-h="typ" title="Middle of the league changes, and how many leagues it rose in">Typical</th>`+
     `<th class="n" title="Whole items your My Budget buys now, capped at your share of an hour's volume">My budget buys</th><th class="n" data-h="profit" id="iworth">Profit</th>`+
-    `<th class="n" title="Typical 7-day move before today's league day in past leagues / this league's last 7 days">Last 7d<br>past / now</th><th class="n" title="poe.ninja volume this league: Divine traded per hour, averaged over the last 6 hours">Volume /h</th>`;
+    `<th class="n" title="Typical 7-day move before today's league day in past leagues / this league's last 7 days">Last 7d<br>past / now</th><th class="n" title="Volume this league: Divine traded per hour, averaged over the last 6 hours">Volume /h</th>`;
   document.querySelectorAll('#ihead th[data-h]').forEach(th=>th.addEventListener('click',()=>{$('ih').value=th.dataset.h;shown=PAGE;draw()}));
 }
 

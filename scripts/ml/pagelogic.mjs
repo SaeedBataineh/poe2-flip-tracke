@@ -15,9 +15,10 @@ const src = [
   grab(/const MINLEG=[^;]+;/, 'MINLEG'),
   grab(/const UNIT=new Set\([^;]+;/, 'UNIT'),
   fn('divLot'), fn('unitLot'), fn('lot'),
-  'return {MINLEG,UNIT,divLot,unitLot,lot};'
+  grab(/const GOLD=\{[^;]+;/, 'GOLD'),
+  'return {MINLEG,UNIT,divLot,unitLot,lot,GOLD};'
 ].join('\n');
-export const { MINLEG, UNIT, divLot, unitLot, lot } = new Function(src)();
+export const { MINLEG, UNIT, divLot, unitLot, lot, GOLD } = new Function(src)();
 
 export const median = a => { a = [...a].sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
 

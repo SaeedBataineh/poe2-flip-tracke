@@ -1,7 +1,7 @@
 """Trains the tracker's models and writes ml.json for the page.
 
 1. Flip survival: gradient boosted trees on ml-cache/flips.csv (built by build-rows.mjs from GGG's hourly
-   history) predict whether a flip still pays on the trades of 2 hours later. Tested on the most recent quarter of
+   history) predict whether a flip still pays on the trades of the next hour. Tested on the most recent quarter of
    hours after training on the rest; the page only uses the model if it beats the simple
    "how many updates did it hold" rule on those held-out hours, and falls back to that rule otherwise.
 2. Price forecasts: gradient boosted trees on poe.ninja's daily history (ml-cache/daily.json.gz, four past
@@ -46,7 +46,7 @@ def export_trees(clf, features, X0):
 
 
 def heuristic_table(df_streak, df_edge, y):
-    """Share of flips that still paid 2 hours later, by streak (1-4) and profit band."""
+    """Share of flips that still paid the next hour, by streak (1-4) and profit band."""
     bands = [0, 0.02, 0.05, 0.1, 0.2, 1e9]
     tab = []
     for s in range(1, 5):
@@ -84,7 +84,7 @@ def survival():
     X = np.array([[float(v) for v in r[2:-2]] for r in rows])
     y = np.array([int(r[-1]) for r in rows])
     hours = np.unique(ts)
-    log(f'Survival: {len(y)} flips over {len(hours)} hours, {y.mean():.1%} still paid 2 hours later')
+    log(f'Survival: {len(y)} flips over {len(hours)} hours, {y.mean():.1%} still paid the next hour')
     calib = {}
     try:
         calib = json.load(open(os.path.join(CACHE, 'calibration.json')))
@@ -98,7 +98,7 @@ def survival():
         res['why'] = 'not enough history yet'
         return res
     cut = hours[int(len(hours) * 0.75)]
-    tr, te = ts < cut - 2 * 3600, ts >= cut  # answers come 2 hours later, so leave a gap
+    tr, te = ts < cut - 3600, ts >= cut  # answers come an hour later, so leave a gap
     params = dict(n_estimators=200, max_depth=3, learning_rate=0.05, subsample=0.8, min_samples_leaf=40, random_state=RNG)
     clf = GradientBoostingClassifier(**params).fit(X[tr], y[tr])
     p = clf.predict_proba(X[te])[:, 1]
