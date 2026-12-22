@@ -12,11 +12,4 @@ jobs:
           path: ml-cache
           key: ml-cache-${{ github.run_id }}
           restore-keys: ml-cache-
-      - run: ls -la ml-cache
-      - uses: actions/upload-artifact@v4
-        with:
-          name: hourly
-          path: |
-            ml-cache/hourly.json.gz
-            ml-cache/repoe-base-items.json
-          retention-days: 1
+      - run: node tmp/impact.mjs
