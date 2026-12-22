@@ -1,0 +1,21 @@
+name: tmp backtest
+on:
+  push:
+    branches: [claude/project-thread-vaskk8]
+permissions:
+  contents: read
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/cache/restore@v4
+        with:
+          path: ml-cache
+          key: ml-cache-none
+          restore-keys: ml-cache-
+      - run: node scripts/ml/tmp-exp.mjs
