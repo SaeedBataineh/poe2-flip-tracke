@@ -57,6 +57,10 @@ jobs:
           key: ml-cache-${{ github.run_id }}
       - name: Replay past flips
         run: node scripts/ml/build-rows.mjs
+      # Only prints results, to see in the log whether the page's ranking still pays
+      - name: Backtest the flip ranking
+        continue-on-error: true
+        run: node scripts/ml/backtest.mjs
       - name: Train and predict
         run: python scripts/ml/train.py
       - name: Commit ml.json

@@ -1,11 +1,10 @@
 // Running "held" streaks: how many poe.ninja updates in a row each flip route has been profitable.
 // A route is item|buyCurrency|sellCurrency. Each update adds 1 to routes still profitable and drops the rest,
 // so the count has no upper limit and streaks.json stays small.
-// The order rules and profit test mirror index.html (divLot, unitLot, lot, implied, edge > 0): keep them in sync.
+// The order rules and profit test mirror index.html (divLot, unitLot, lot, coreRates, edge > 0): keep them in sync.
 const KEY = { d: 'divine', e: 'exalted', c: 'chaos' };
 const UNIT = new Set(['Lineage Support Gems', 'Uncut Gems']);
 const CORE = new Set(['Divine Orb', 'Chaos Orb', 'Exalted Orb']);
-const median = a => { a = [...a].sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
 
 function divLot(r, side) {
   const c = [];
@@ -30,17 +29,10 @@ function lot(r, side) {
   }
   return best;
 }
-function implied(items) {
-  const out = { divine: 1 };
-  for (const k of ['exalted', 'chaos']) {
-    const xs = [];
-    for (const it of items) {
-      const g = it.g;
-      if (g.divine && g[k] && Math.min(g.divine.vol, g[k].vol) >= 20) xs.push(g[k].rate / g.divine.rate);
-    }
-    out[k] = median(xs);
-  }
-  return out;
+// What 1 Divine buys in Exalted and Chaos, like coreRates() in index.html
+function coreRates(items) {
+  const g = items.find(it => it.name === 'Divine Orb')?.g || {};
+  return { divine: 1, exalted: g.exalted?.rate, chaos: g.chaos?.rate };
 }
 
 // rows: data.json "i" rows or snapshot rows ([name, pairs] with pairs [[k, rate, vol], ...]); cats: name -> category
@@ -49,7 +41,7 @@ export function profitableRoutes(rows, cats) {
     const ps = (r.length > 2 ? r[5] : r[1]) || [];
     return { name: r[0], cat: r.length > 2 ? r[1] : cats[r[0]], g: Object.fromEntries(ps.map(([k, rate, vol]) => [KEY[k], { rate, vol }])) };
   });
-  const M = implied(items), out = [];
+  const M = coreRates(items), out = [];
   if (!M.exalted || !M.chaos) return out;
   for (const it of items) {
     if (CORE.has(it.name)) continue;

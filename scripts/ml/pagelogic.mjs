@@ -22,7 +22,8 @@ export const { MINLEG, UNIT, divLot, unitLot, lot } = new Function(src)();
 export const median = a => { a = [...a].sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
 
 // items: [{name, cat, pairs:[{id:'divine'|'exalted'|'chaos', rate, vol}]}]
-// What 1 Divine is worth inside item trades (same as implied() in index.html).
+// What 1 Divine is worth inside item trades. The page ranked flips by this until December 2026; backtest.mjs
+// still compares against it.
 export function implied(items) {
   const out = { divine: 1 };
   for (const k of ['exalted', 'chaos']) {
@@ -38,22 +39,31 @@ export function implied(items) {
 
 export const lotFor = (cat, id) => (UNIT.has(cat) ? unitLot : id === 'exalted' ? lot : divLot);
 
-// The best route for one item, as build() in index.html picks it. Returns null when nothing is profitable.
-const CORE = new Set(['Divine Orb', 'Exalted Orb', 'Chaos Orb']); // the page has no flips for these (see Currency Loops)
-export function bestFlip(it, M, R) {
+// The best route for one item, as build() in index.html picks it: priced at the worse of poe.ninja's rate and
+// the last hour's average, valued at the Divine rates R, routes with enough trades first. last: the last hour's
+// trades for this item, Map(cur -> {vi, vc}). Returns null when nothing is profitable.
+export const CORE = new Set(['Divine Orb', 'Exalted Orb', 'Chaos Orb']); // the page has no flips for these (see Currency Loops)
+export function bestFlip(it, R, last) {
   if (CORE.has(it.name)) return null;
   const L = p => lotFor(it.cat, p.id);
   const ps = it.pairs.filter(p => p.rate > 0 && p.vol >= MINLEG).map(p => ({ ...p, buy: L(p)(p.rate, 'buy'), sell: L(p)(p.rate, 'sell') }));
-  if (ps.length < 2) return null;
+  const profit = (b, s) => (s.sell.eff / R[s.id]) / (b.buy.eff / R[b.id]) - 1;
   let best = null;
-  for (const b of ps) for (const s of ps) {
-    if (b === s || !b.buy || !s.sell) continue;
-    const edge = (s.sell.eff / M[s.id]) / (b.buy.eff / M[b.id]) - 1;
-    const raw = (s.sell.eff / R[s.id]) / (b.buy.eff / R[b.id]) - 1;
+  for (const b0 of ps) for (const s0 of ps) {
+    if (b0 === s0 || !b0.buy || !s0.sell || !(profit(b0, s0) > 0)) continue;
+    let b = b0, s = s0, ok = false;
+    const gb = last?.get(b.id), gs = last?.get(s.id);
+    if (gb && gs) {
+      const br = Math.max(b.rate, gb.vc / gb.vi), sr = Math.min(s.rate, gs.vc / gs.vi);
+      b = { ...b, rate: br, buy: L(b)(br, 'buy') }; s = { ...s, rate: sr, sell: L(s)(sr, 'sell') };
+      if (!b.buy || !s.sell) continue;
+      ok = gb.vi >= 5 * b.buy.y && gs.vi >= 5 * s.sell.y && gb.vc / R[b.id] >= 1 && gs.vc / R[s.id] >= 1;
+    }
+    const edge = profit(b, s);
     if (!(edge > 0) || !isFinite(edge)) continue;
-    if (!best || edge > best.edge) best = { b, s, edge, raw };
+    if (!best || ok - best.ok > 0 || (ok === best.ok && edge > best.edge)) best = { b, s, gb, gs, edge, ok };
   }
-  return best && best.edge > 0 ? best : null;
+  return best;
 }
 
 // Profit of a given route (buy in bId, sell in sId) at other prices; null when a leg is missing.

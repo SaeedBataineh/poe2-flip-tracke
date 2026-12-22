@@ -3,12 +3,14 @@
 // 1. Calibrates how poe.ninja's numbers relate to the raw digests (which hour, how many hours averaged,
 //    volume scale) by comparing against the real poe.ninja updates in data.json and snapshots.json.
 // 2. Replays every hour of the league: finds each item's best flip the way the page does, records the
-//    features the page can compute too, and whether that same route still paid one hour later.
+//    features the page can compute too, and whether that same route still paid on the trades of a later hour.
+//    The page is about 1.5 hours behind, so that is the hour 2 after the last one it knows. Its trades on
+//    their own, not poe.ninja's 6-hour average: that average mostly repeats the hours the flip was picked from.
 // Writes ml-cache/flips.csv, ml-cache/hourly-stats.json and ml-cache/calibration.json.
 // Run with Node 20+: node scripts/ml/build-rows.mjs
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { loadHourly, nameMapper, snapshotAt } from './hourly-lib.mjs';
-import { bestFlip, implied, routeEdge, UNIT, median } from './pagelogic.mjs';
+import { bestFlip, routeEdge, UNIT, median } from './pagelogic.mjs';
 import '../../ml-features.js';
 const { flipFeatures, FEATURES } = globalThis.poe2MLFeatures;
 
@@ -67,7 +69,7 @@ const snapOf = ts => {
     if (!HR.at.has(ts)) snapsBy.set(ts, null);
     else {
       const s = snapshotAt(HR, ts, cats, opts);
-      s.M = implied(s.items);
+      s.M = s.R; // value everything at the Divine rates, like the page
       s.by = Object.fromEntries(s.items.map(it => [it.name, Object.fromEntries(it.pairs.map(p => [p.id, p.rate]))]));
       s.vols = Object.fromEntries(s.items.map(it => [it.name, Object.fromEntries(it.pairs.map(p => [p.id, p.vol]))]));
       snapsBy.set(ts, s);
@@ -76,17 +78,27 @@ const snapOf = ts => {
   return snapsBy.get(ts);
 };
 
+// What really traded in one hour, on its own
+const hourBy = new Map();
+const hourOf = ts => {
+  if (!hourBy.has(ts)) {
+    const s = HR.at.has(ts) ? snapshotAt(HR, ts, cats, { win: 1 }) : null;
+    hourBy.set(ts, s && { M: s.R, by: Object.fromEntries(s.items.map(it => [it.name, Object.fromEntries(it.pairs.map(p => [p.id, p.rate]))])) });
+  }
+  return hourBy.get(ts);
+};
+
 const lines = [['ts', 'item', ...FEATURES, 'edge_next', 'y'].join(',')];
 let nRows = 0;
 const first = HR.hours[0] + (opts.win + 3) * H; // enough hours before the first row for its averages and streak
 for (const ts of HR.hours) {
   if (ts < first) continue;
-  const now = snapOf(ts), next = snapOf(ts + H);
+  const now = snapOf(ts), next = hourOf(ts + 2 * H);
   if (!now || !next || !now.M.exalted || !now.M.chaos || !next.M.exalted || !next.M.chaos) continue;
   const past = [1, 2, 3].map(k => snapOf(ts - k * H)).filter(Boolean)
     .map(s => ({ M: s.M, by: s.by }));
   for (const it of now.items) {
-    const f = bestFlip(it, now.M, now.R);
+    const f = bestFlip(it, now.M, HR.at.get(ts).get(it.name));
     if (!f) continue;
     const x = flipFeatures(f, it, past, { routeEdge, M: now.M, unit: UNIT.has(it.cat) });
     const en = routeEdge(it.cat, next.by[it.name], next.M, f.b.id, f.s.id);
