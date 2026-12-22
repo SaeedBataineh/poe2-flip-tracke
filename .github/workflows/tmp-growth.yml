@@ -1,0 +1,22 @@
+name: Temp growth study
+on:
+  push:
+    branches: [claude/project-thread-rg0a8n]
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: ml-cache
+          key: ml-cache-${{ github.run_id }}
+          restore-keys: ml-cache-
+      - run: ls -la ml-cache
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hourly
+          path: |
+            ml-cache/hourly.json.gz
+            ml-cache/repoe-base-items.json
+          retention-days: 1
