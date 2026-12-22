@@ -32,7 +32,7 @@ h2{font-size:18px;font-weight:600;margin:0}
 label{display:flex;flex-direction:column;gap:3px;color:var(--mute);font-size:11px}
 input,select{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:7px 10px;min-height:36px}
 input[type=search]{min-width:220px}
-input[type=number]{width:90px}
+input.num{width:90px}
 .gfee{width:64px!important;padding:1px 4px;font-size:12px;min-height:0}
 input:focus,select:focus{outline:none;border-color:var(--blue)}
 .scroll{overflow-x:auto}
@@ -107,9 +107,9 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
     <div class="bar">
       <div><h2>My Budget</h2></div>
       <div class="wallet">
-        <label for="wd"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencymodvalues.webp" alt="Divine Orb" title="Divine Orb"><input id="wd" type="number" min="0" step="1" placeholder="0" aria-label="Divine Orbs"></label>
-        <label for="we"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencyaddmodtorare.webp" alt="Exalted Orb" title="Exalted Orb"><input id="we" type="number" min="0" step="1" placeholder="0" aria-label="Exalted Orbs"></label>
-        <label for="wc"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencyrerollrare.webp" alt="Chaos Orb" title="Chaos Orb"><input id="wc" type="number" min="0" step="1" placeholder="0" aria-label="Chaos Orbs"></label>
+        <label for="wd"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencymodvalues.webp" alt="Divine Orb" title="Divine Orb"><input class="num" id="wd" type="text" autocomplete="off" data-step="1" placeholder="0" aria-label="Divine Orbs"></label>
+        <label for="we"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencyaddmodtorare.webp" alt="Exalted Orb" title="Exalted Orb"><input class="num" id="we" type="text" autocomplete="off" data-step="1" placeholder="0" aria-label="Exalted Orbs"></label>
+        <label for="wc"><img class="s" src="https://assets.poe.ninja/poe2/items/stackablecurrency/currencyrerollrare.webp" alt="Chaos Orb" title="Chaos Orb"><input class="num" id="wc" type="text" autocomplete="off" data-step="1" placeholder="0" aria-label="Chaos Orbs"></label>
         <label title="Each plan buys and sells at most this share of what actually traded on those pairs in the last hour">Max share of hourly volume<select id="share"><option value="0.05">5%</option><option value="0.1" selected>10%</option><option value="0.25">25%</option></select></label>
       </div>
     </div>
@@ -118,8 +118,8 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
     <div class="grow" id="grow" hidden>
       <div class="shop-h"><h3>Growth plan</h3><span class="tot" id="gsum"></span></div>
       <div class="pf">
-        <label>My gold<input id="ggold" type="number" min="0" step="100000" placeholder="Any"></label>
-        <label title="One round: buy, sell and swap back, then put the profit into the next. Allow about 2 hours for each.">Rounds<input id="grounds" type="number" min="1" max="50" step="1" value="12"></label>
+        <label>My gold<input class="num" id="ggold" type="text" autocomplete="off" data-step="100000" placeholder="Any"></label>
+        <label title="One round: buy, sell and swap back, then put the profit into the next. Allow about 2 hours for each.">Rounds<input class="num" id="grounds" type="text" autocomplete="off" data-min="1" data-max="50" data-step="1" value="12"></label>
       </div>
       <ul class="facts" id="gfacts"></ul>
       <div class="scroll"><table class="shop" id="gflips"><thead><tr><th>Round 1</th><th class="n">Put in</th><th class="n" title="Your share of what traded on the thinner pair last hour, or less where moving the price would eat the extra profit">Most to put in</th><th class="n" title="Estimated profit lost because your own orders move the price">Price push</th><th class="n">Gold</th><th class="n">Profit</th></tr></thead><tbody></tbody></table></div>
@@ -127,8 +127,8 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
     </div>
     <div class="pf">
       <label>Shopping list<select id="plist"><option value="eff">Best profit for the gold</option><option value="profit">Most profit, any gold</option><option value="grow">Growth plan, round 1</option></select></label>
-      <label>Max gold cost<input id="pgold" type="number" min="0" step="10000" placeholder="Any"></label>
-      <label>Min profit (div)<input id="pmin" type="number" min="0" step="0.1" placeholder="Any"></label>
+      <label>Max gold cost<input class="num" id="pgold" type="text" autocomplete="off" data-step="10000" placeholder="Any"></label>
+      <label>Min profit (div)<input class="num" id="pmin" type="text" autocomplete="off" data-step="0.1" placeholder="Any"></label>
       <label>Gold cost unknown<select id="punk"><option value="">Include</option><option value="1">Hide</option></select></label>
       <label>Sort by<select id="psort"><option value="eff">Best profit for the gold</option><option value="profit">Profit</option><option value="pct">Profit %</option><option value="gold">Lowest gold cost</option></select></label>
     </div>
@@ -145,7 +145,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       <div class="filters">
         <input id="q" type="search" placeholder="Search items" aria-label="Search items">
         <label>Category<select id="cat"><option value="">All</option></select></label>
-        <label>Min volume (div/hour, 6h avg)<input id="minv" type="number" min="0" step="10" value="20"></label>
+        <label>Min volume (div/hour, 6h avg)<input class="num" id="minv" type="text" autocomplete="off" data-step="10" value="20"></label>
         <label>Sort by<select id="rank"><option value="eff">Best profit for the gold</option><option value="edge">Profit %</option><option value="liq">Volume</option><option value="p">Most likely to hold</option></select></label>
         <label>Show<select id="held"><option value="">All flips</option><option value="2">Held 2+ updates in a row</option><option value="3">Held 3+ updates in a row</option></select></label>
         <label>Last hour<select id="chk"><option value="">Any</option><option value="ok" selected>Enough trades</option></select></label>
@@ -167,7 +167,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
     <p class="note">Uses the current pair rates, which are averages of the last 6 hours of trades. Your orders may fill a little better or worse. Each loop only pays off if all three orders fill near these ratios.</p>
     <div class="bar" style="margin-top:22px"><div><h2>Spread Trades</h2><div class="sub" id="scount"></div></div>
       <div class="filters">
-        <label>Min traded per hour (div)<input id="smin" type="number" min="0" step="1" value="5"></label>
+        <label>Min traded per hour (div)<input class="num" id="smin" type="text" autocomplete="off" data-step="1" value="5"></label>
         <label>Min spread<select id="ssp"><option value="0.05">5%</option><option value="0.1" selected>10%</option><option value="0.2">20%</option></select></label>
       </div></div>
     <div class="scroll"><table id="stab"><thead><tr>
@@ -183,7 +183,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       <div class="filters">
         <input id="iq" type="search" placeholder="Search items" aria-label="Search items">
         <label>Category<select id="icat"><option value="">All</option></select></label>
-        <label>Min volume now (div/hour, 6h avg)<input id="iminv" type="number" min="0" step="1" value="5"></label>
+        <label>Min volume now (div/hour, 6h avg)<input class="num" id="iminv" type="text" autocomplete="off" data-step="1" value="5"></label>
         <label>Show<select id="ih"><option value="rec">Recommended (rose every league)</option><option value="typ">Typical change</option><option value="rose">Rose in most leagues</option><option value="profit">Most profit for my budget</option></select></label>
         <label>Trend<select id="isame"><option value="">Any</option><option value="1">Same trend so far</option></select></label>
       </div>
@@ -210,7 +210,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       <div class="filters">
         <input id="xq" type="search" placeholder="Search items" aria-label="Search items">
         <label>Category<select id="xcat"><option value="">All</option></select></label>
-        <label>Min volume (div/hour, 6h avg)<input id="xminv" type="number" min="0" step="10" value="20"></label>
+        <label>Min volume (div/hour, 6h avg)<input class="num" id="xminv" type="text" autocomplete="off" data-step="10" value="20"></label>
         <label>Sort by<select id="xsort"><option value="up7">Biggest rise in 7 days</option><option value="down7">Biggest drop in 7 days</option><option value="up3">Biggest rise in 3 days</option><option value="vol">Volume</option></select></label>
       </div>
     </div>
@@ -226,7 +226,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
       <div><h2>Best Time of Day</h2><div class="sub" id="tcount">Loading hourly trades…</div></div>
       <div class="filters">
         <input id="tq" type="search" placeholder="Search items" aria-label="Search items">
-        <label>Min volume (div/hour, 6h avg)<input id="tminv" type="number" min="0" step="10" value="100"></label>
+        <label>Min volume (div/hour, 6h avg)<input class="num" id="tminv" type="text" autocomplete="off" data-step="10" value="100"></label>
         <label>Sort by<select id="tsort"><option value="swing">Biggest daily swing</option><option value="vol">Volume</option></select></label>
       </div>
     </div>
@@ -255,6 +255,7 @@ img.s{width:18px;height:18px;object-fit:contain;vertical-align:-4px;display:inli
   </section>
 </main>
 
+<script src="amounts.js?v=1"></script>
 <script src="growth.js?v=1"></script>
 <script>
 {
@@ -613,7 +614,7 @@ function plan(){
       <td class="n up">+${fmt(p.r.profit)} ${cur('divine')}</td></tr>`}).join('')}</tbody></table>`:'';
   $('ptab').tBodies[0].innerHTML=shown.slice(0,15).map(r=>{const f=r.f;return `<tr>
     <td><div class="it">${icon(f.img,f.name,'i')}<span>${esc(f.name)}<br><span class="sub">${f.streak>1?`Held ${f.streak} updates`:'New'} · ${CHK[f.check]}</span></span></div></td>
-    <td><ol class="steps">${r.steps.map(st=>`<li>${st.t}<br><span class="sub">Ratio ${st.r} · gold ${st.unk||st.mine?`<input class="gfee" type="number" min="0" step="1" placeholder="fee?" title="Gold per item, as the exchange shows it in game. Clear it to remove your fee." data-n="${esc(st.nm)}"${st.mine?` value="${MYGOLD[st.nm]}"`:''}> per item${st.mine?` (${goldFmt(st.g)})`:''}`:goldFmt(st.g)}${st.left>0?` · ${st.left} left over`:''}${st.depth?` · ${st.depth}`:''}${st.keep>0?` · ${num(st.keep)} ${esc(CUR[st.ks].n)} kept`:''}</span></li>`).join('')}</ol></td>
+    <td><ol class="steps">${r.steps.map(st=>`<li>${st.t}<br><span class="sub">Ratio ${st.r} · gold ${st.unk||st.mine?`<input class="num gfee" type="text" autocomplete="off" data-step="1" placeholder="fee?" title="Gold per item, as the exchange shows it in game. Clear it to remove your fee." data-n="${esc(st.nm)}"${st.mine?` value="${MYGOLD[st.nm]}"`:''}> per item${st.mine?` (${goldFmt(st.g)})`:''}`:goldFmt(st.g)}${st.left>0?` · ${st.left} left over`:''}${st.depth?` · ${st.depth}`:''}${st.keep>0?` · ${num(st.keep)} ${esc(CUR[st.ks].n)} kept`:''}</span></li>`).join('')}</ol></td>
     <td class="n">${goldFmt(r.gold)}${r.goldKnown?'':' + ?'}</td>
     <td class="n up">+${fmt(r.profit)} ${cur('divine')}</td>
     <td class="n">${r.goldKnown?'':'≤ '}${fmt(r.eff)} ${cur('divine')}</td>
