@@ -39,7 +39,7 @@ export function implied(items) {
 export const lotFor = (cat, id) => (UNIT.has(cat) ? unitLot : id === 'exalted' ? lot : divLot);
 
 // The best route for one item, as build() in index.html picks it. Returns null when nothing is profitable.
-const CORE = new Set(['Divine Orb', 'Exalted Orb', 'Chaos Orb']); // the page has no flips for these (see Currency Loops)
+export const CORE = new Set(['Divine Orb', 'Exalted Orb', 'Chaos Orb']); // the page has no flips for these (see Currency Loops)
 export function bestFlip(it, M, R) {
   if (CORE.has(it.name)) return null;
   const L = p => lotFor(it.cat, p.id);
