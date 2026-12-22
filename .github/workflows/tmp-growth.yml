@@ -12,4 +12,4 @@ jobs:
           path: ml-cache
           key: ml-cache-${{ github.run_id }}
           restore-keys: ml-cache-
-      - run: node tmp/impact.mjs
+      - run: node scripts/ml/backtest.mjs
